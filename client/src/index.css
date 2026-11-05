@@ -12,6 +12,12 @@ body {
   color: #111827;
 }
 
+/* Added only while the native pull-to-refresh gesture is active, so the WebView's own
+   overscroll effect does not compete with it. The web build never gets this class. */
+html.fams-pull-to-refresh {
+  overscroll-behavior-y: contain;
+}
+
 button,
 input,
 select {

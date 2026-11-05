@@ -1,5 +1,6 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import AuthenticatedLayout from './AuthenticatedLayout';
 
 function LoadingScreen() {
   return (
@@ -28,5 +29,5 @@ export function ProtectedRoute({ adminOnly = false }) {
   if (adminOnly && user.role !== 'admin') return <Navigate to="/dashboard" replace />;
   if (!adminOnly && user.role === 'admin') return <Navigate to="/admin" replace />;
 
-  return <Outlet />;
+  return <AuthenticatedLayout />;
 }
