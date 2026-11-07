@@ -3,6 +3,7 @@ const Document = require('../models/Document');
 const getCloudinary = require('../config/cloudinary');
 const asyncHandler = require('../utils/asyncHandler');
 const { isValidObjectId, validateFileSignature } = require('../utils/validation');
+const { documentTypesFor } = require('../utils/accountType');
 
 const documentTypes = ['valid_id', 'certificate_of_indigency', 'grades', 'other'];
 
@@ -42,6 +43,10 @@ const uploadDocument = asyncHandler(async (req, res) => {
 
   if (!documentTypes.includes(docType)) {
     return res.status(400).json({ success: false, message: 'docType must be a valid document type.' });
+  }
+
+  if (!documentTypesFor(req.user.role).includes(docType)) {
+    return res.status(400).json({ success: false, message: 'This document type is not available for your account.' });
   }
 
   if (!req.file) {

@@ -66,7 +66,8 @@ const emptyHousehold = () => ({
   secondaryIncomeSource: '',
 });
 
-const requiredFields = ['name', 'dateOfBirth', 'contactNo', 'address', 'barangay', 'studentID', 'course', 'yearLevel', 'school'];
+const studentRequiredFields = ['name', 'dateOfBirth', 'contactNo', 'address', 'barangay', 'studentID', 'course', 'yearLevel', 'school'];
+const residentRequiredFields = ['name', 'barangay', 'contactNo'];
 
 const contactPattern = /^[+]?[\d\s()-]{7,15}$/;
 
@@ -180,6 +181,8 @@ export default function VerificationProfile() {
   const navigate = useNavigate();
   const status = user?.verificationStatus;
   const readOnly = status === 'pending' || status === 'verified';
+  const isResident = user?.role === 'resident';
+  const requiredFields = isResident ? residentRequiredFields : studentRequiredFields;
 
   const [form, setForm] = useState({
     name: user?.name || '',
@@ -215,7 +218,9 @@ export default function VerificationProfile() {
 
     requiredFields.forEach((field) => {
       if (!String(form[field] || '').trim()) {
-        errors.push('Please complete all required personal and student information.');
+        errors.push(isResident
+          ? 'Please complete your barangay and contact number.'
+          : 'Please complete all required personal and student information.');
       }
     });
 
@@ -258,7 +263,11 @@ export default function VerificationProfile() {
     });
 
     const household = form.household;
-    if (!isPositiveInteger(household.memberCount)) {
+    if (isResident) {
+      if (household.memberCount !== '' && !isPositiveInteger(household.memberCount)) {
+        errors.push('Household member count must be a positive whole number.');
+      }
+    } else if (!isPositiveInteger(household.memberCount)) {
       errors.push('Household member count must be a positive whole number.');
     }
     if (!isNonNegativeInteger(household.dependentsCount)) {
@@ -267,10 +276,10 @@ export default function VerificationProfile() {
     if (!isNonNegativeInteger(household.currentlyStudyingCount)) {
       errors.push('Number currently studying must be a non-negative whole number.');
     }
-    if (!household.monthlyIncomeRange) {
+    if (!isResident && !household.monthlyIncomeRange) {
       errors.push('Select a household monthly income range.');
     }
-    if (!household.primaryIncomeSource.trim()) {
+    if (!isResident && !household.primaryIncomeSource.trim()) {
       errors.push('Enter the household primary income source.');
     }
 
@@ -290,16 +299,28 @@ export default function VerificationProfile() {
 
     setLoading(true);
     try {
-      await submitVerificationProfile({
+      const payload = {
         ...form,
-        yearLevel: Number(form.yearLevel),
+        dateOfBirth: form.dateOfBirth || undefined,
         household: {
           ...form.household,
-          memberCount: Number(form.household.memberCount),
+          memberCount: form.household.memberCount === '' ? undefined : Number(form.household.memberCount),
           dependentsCount: form.household.dependentsCount === '' ? undefined : Number(form.household.dependentsCount),
           currentlyStudyingCount: form.household.currentlyStudyingCount === '' ? undefined : Number(form.household.currentlyStudyingCount),
         },
-      });
+      };
+
+      if (isResident) {
+        // A resident profile has no school section, so none of these values are sent.
+        delete payload.studentID;
+        delete payload.course;
+        delete payload.yearLevel;
+        delete payload.school;
+      } else {
+        payload.yearLevel = Number(form.yearLevel);
+      }
+
+      await submitVerificationProfile(payload);
       await refreshUser();
       setSuccess('Your verification profile has been submitted. You will be redirected to your dashboard.');
       setTimeout(() => navigate('/dashboard'), 1400);
@@ -370,7 +391,7 @@ export default function VerificationProfile() {
             <Field label="Full name" required>
               <input className={inputClass} name="name" value={form.name} onChange={handleChange} disabled={readOnly} placeholder="Full name" />
             </Field>
-            <Field label="Date of birth" required>
+            <Field label="Date of birth" required={!isResident}>
               <input className={inputClass} name="dateOfBirth" type="date" value={form.dateOfBirth} onChange={handleChange} disabled={readOnly} />
             </Field>
             <Field label="Age">
@@ -382,7 +403,7 @@ export default function VerificationProfile() {
             <Field label="Email">
               <input className={inputClass} name="email" value={form.email} disabled readOnly placeholder="Email" />
             </Field>
-            <Field label="Complete address" required>
+            <Field label="Complete address" required={!isResident}>
               <input className={inputClass} name="address" value={form.address} onChange={handleChange} disabled={readOnly} placeholder="Complete address" />
             </Field>
             <Field label="Barangay" required>
@@ -390,26 +411,28 @@ export default function VerificationProfile() {
             </Field>
           </Section>
 
-          <Section title="Student Information">
-            <Field label="Student ID" required>
-              <input className={inputClass} name="studentID" value={form.studentID} onChange={handleChange} disabled={readOnly} placeholder="Student ID" />
-            </Field>
-            <Field label="Course / program" required>
-              <input className={inputClass} name="course" value={form.course} onChange={handleChange} disabled={readOnly} placeholder="Course or program" />
-            </Field>
-            <Field label="Year level" required>
-              <input className={inputClass} name="yearLevel" type="number" min="1" value={form.yearLevel} onChange={handleChange} disabled={readOnly} placeholder="Year level" />
-            </Field>
-            <Field label="School" required>
-              <input className={inputClass} name="school" value={form.school} onChange={handleChange} disabled={readOnly} placeholder="School" />
-            </Field>
-          </Section>
+          {!isResident && (
+            <Section title="Student Information">
+              <Field label="Student ID" required>
+                <input className={inputClass} name="studentID" value={form.studentID} onChange={handleChange} disabled={readOnly} placeholder="Student ID" />
+              </Field>
+              <Field label="Course / program" required>
+                <input className={inputClass} name="course" value={form.course} onChange={handleChange} disabled={readOnly} placeholder="Course or program" />
+              </Field>
+              <Field label="Year level" required>
+                <input className={inputClass} name="yearLevel" type="number" min="1" value={form.yearLevel} onChange={handleChange} disabled={readOnly} placeholder="Year level" />
+              </Field>
+              <Field label="School" required>
+                <input className={inputClass} name="school" value={form.school} onChange={handleChange} disabled={readOnly} placeholder="School" />
+              </Field>
+            </Section>
+          )}
 
           <ParentSection title="Father's Information" parentKey="father" form={form} readOnly={readOnly} handleChange={handleChange} />
           <ParentSection title="Mother's Information" parentKey="mother" form={form} readOnly={readOnly} handleChange={handleChange} />
 
           <Section title="Household Information">
-            <Field label="Household member count" required>
+            <Field label="Household member count" required={!isResident}>
               <input className={inputClass} name="household.memberCount" type="number" min="1" value={form.household.memberCount} onChange={handleChange} disabled={readOnly} placeholder="Total members" />
             </Field>
             <Field label="Dependents / siblings count">
@@ -418,7 +441,7 @@ export default function VerificationProfile() {
             <Field label="Number currently studying">
               <input className={inputClass} name="household.currentlyStudyingCount" type="number" min="0" value={form.household.currentlyStudyingCount} onChange={handleChange} disabled={readOnly} placeholder="Currently studying" />
             </Field>
-            <Field label="Household monthly income range" required>
+            <Field label="Household monthly income range" required={!isResident}>
               <select className={selectClass} name="household.monthlyIncomeRange" value={form.household.monthlyIncomeRange} onChange={handleChange} disabled={readOnly}>
                 <option value="">Select income range</option>
                 {INCOME_RANGES.map((range) => (
@@ -426,7 +449,7 @@ export default function VerificationProfile() {
                 ))}
               </select>
             </Field>
-            <Field label="Primary income source" required>
+            <Field label="Primary income source" required={!isResident}>
               <input className={inputClass} name="household.primaryIncomeSource" value={form.household.primaryIncomeSource} onChange={handleChange} disabled={readOnly} placeholder="e.g. Father's salary, farming" />
             </Field>
             <Field label="Secondary income source">

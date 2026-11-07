@@ -168,12 +168,16 @@ export default function AdminUserDetail() {
         </section>
         <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
           <h2 className="text-lg font-bold text-black">Student Information</h2>
-          <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
-            <DataRow label="Student ID" value={user.studentID} />
-            <DataRow label="Course / program" value={user.course} />
-            <DataRow label="Year level" value={user.yearLevel === undefined || user.yearLevel === null || user.yearLevel === '' ? '' : String(user.yearLevel)} />
-            <DataRow label="School" value={user.school} />
-          </dl>
+          {user.role === 'resident' ? (
+            <p className="mt-4 text-sm text-gray-600">This beneficiary registered as a resident, so school details are not collected.</p>
+          ) : (
+            <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+              <DataRow label="Student ID" value={user.studentID} />
+              <DataRow label="Course / program" value={user.course} />
+              <DataRow label="Year level" value={user.yearLevel === undefined || user.yearLevel === null || user.yearLevel === '' ? '' : String(user.yearLevel)} />
+              <DataRow label="School" value={user.school} />
+            </dl>
+          )}
         </section>
       </div>
 

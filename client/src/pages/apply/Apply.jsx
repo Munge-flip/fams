@@ -16,6 +16,10 @@ const documentLabels = {
   other: 'Other supporting document',
 };
 
+const documentTypesForRole = (role) => (role === 'resident'
+  ? ['valid_id', 'certificate_of_indigency', 'other']
+  : Object.keys(documentLabels));
+
 const errorMessage = (error, fallback) => error.response?.data?.message || error.message || fallback;
 const dateValue = (value) => value ? new Date(value).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) : 'Not provided';
 const toDateInput = (value) => {
@@ -32,6 +36,7 @@ export default function Apply() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const isResident = user?.role === 'resident';
   const programId = searchParams.get('program');
   const [program, setProgram] = useState(null);
   const [loadingProgram, setLoadingProgram] = useState(true);
@@ -91,8 +96,11 @@ export default function Apply() {
 
   const continuePersonalInfo = () => {
     const errors = {};
-    Object.entries(personalInfo).forEach(([field, value]) => {
-      if (!value.trim()) errors[field] = 'This field is required.';
+    const requiredFields = isResident
+      ? ['fullName', 'address', 'contactNo']
+      : ['fullName', 'birthdate', 'address', 'contactNo'];
+    requiredFields.forEach((field) => {
+      if (!String(personalInfo[field] || '').trim()) errors[field] = 'This field is required.';
     });
     if (Object.keys(errors).length) { setFieldErrors(errors); return; }
     setError('');
@@ -236,7 +244,7 @@ export default function Apply() {
             <h2 className="text-xl font-bold">Personal information</h2>
             <p className="mt-2 text-sm text-gray-600">Enter the information that will be included with your application.</p>
             <div className="mt-5 space-y-4">
-              {[['fullName', 'Full name', 'text', true], ['birthdate', 'Birthdate', 'date', true], ['address', 'Address', 'text', false], ['contactNo', 'Contact number', 'tel', false]].map(([name, label, type, readOnly]) => (
+              {[['fullName', 'Full name', 'text', true], ['birthdate', 'Birthdate', 'date', !isResident], ['address', 'Address', 'text', false], ['contactNo', 'Contact number', 'tel', false]].map(([name, label, type, readOnly]) => (
                 <label className="block" key={name}>
                   <span className="text-sm font-semibold text-gray-800">{label}</span>
                   <input className={`mt-1.5 block min-h-12 w-full rounded-xl border px-3 text-base outline-none focus:border-black focus:ring-2 focus:ring-black/15 ${readOnly ? 'cursor-not-allowed border-gray-200 bg-gray-100 text-gray-600' : ''} ${fieldErrors[name] ? 'border-red-500' : 'border-gray-300'}`} name={name} type={type} value={personalInfo[name]} onChange={updatePersonalInfo} disabled={readOnly} aria-invalid={Boolean(fieldErrors[name])} />
@@ -251,7 +259,8 @@ export default function Apply() {
 
         {step === 2 && (() => {
           const usedDocTypes = [...new Set(documents.map(d => d.docType))];
-          const availableDocTypes = Object.entries(documentLabels).filter(([value]) => !usedDocTypes.includes(value));
+          const allowedDocTypes = documentTypesForRole(user?.role);
+          const availableDocTypes = Object.entries(documentLabels).filter(([value]) => allowedDocTypes.includes(value) && !usedDocTypes.includes(value));
           return (
             <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
               <h2 className="text-xl font-bold">Upload documents</h2>

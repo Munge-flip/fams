@@ -86,7 +86,7 @@ export default function AdminUsers() {
                       <p className="font-semibold text-black">{user.name || 'Name unavailable'}</p>
                       <p className="mt-1 text-xs text-gray-500">{user.email || 'Email not available'}</p>
                     </td>
-                    <td className="px-5 py-4 text-gray-700">{user.studentID || '—'}</td>
+                    <td className="px-5 py-4 text-gray-700">{user.role === 'resident' ? 'Resident' : user.studentID || '—'}</td>
                     <td className="whitespace-nowrap px-5 py-4 text-gray-700">{formatDate(user.createdAt)}</td>
                     <td className="px-5 py-4"><span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${verificationClasses[user.verificationStatus] || verificationClasses.incomplete}`}>{verificationLabel(user.verificationStatus)}</span></td>
                     <td className="px-5 py-4 sm:px-6"><Link className="inline-flex min-h-9 items-center rounded-lg border border-gray-300 px-3 text-xs font-bold text-gray-800" to={`/admin/users/${user._id}`}>Review</Link></td>

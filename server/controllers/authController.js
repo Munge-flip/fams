@@ -4,6 +4,7 @@ const { clearedCookieOptions, cookieOptions } = require('../config/cookie');
 const asyncHandler = require('../utils/asyncHandler');
 const { createToken } = require('../utils/token');
 const { validateEmailDomain, validateEmailFormat } = require('../utils/validation');
+const { verificationRequirementsFor } = require('../utils/accountType');
 
 const allowedFields = [
   'name', 'email', 'password', 'role', 'studentID', 'course', 'yearLevel',
@@ -11,6 +12,7 @@ const allowedFields = [
 ];
 
 const updateableProfileFields = ['name', 'studentID', 'course', 'yearLevel', 'barangay', 'contactNo', 'aidCategory'];
+const residentProfileFields = ['name', 'barangay', 'contactNo', 'aidCategory'];
 
 // Single definition of the password policy, shared by registration and password changes.
 const validatePassword = (password) => {
@@ -106,7 +108,8 @@ const register = asyncHandler(async (req, res) => {
     return res.status(409).json({ success: false, message: 'An account with this email already exists.' });
   }
 
-  const studentID = req.body.studentID?.trim();
+  const isStudent = req.body.role === 'student';
+  const studentID = isStudent ? req.body.studentID?.trim() : undefined;
   if (studentID) {
     const existingStudent = await User.findOne({ role: 'student', studentID });
     if (existingStudent) {
@@ -121,6 +124,10 @@ const register = asyncHandler(async (req, res) => {
     email,
     password,
     studentID,
+    // Student-only details never land on a resident account, so residents never share a
+    // stored value (or a unique-index entry) for them.
+    course: isStudent ? req.body.course : undefined,
+    yearLevel: isStudent ? req.body.yearLevel : undefined,
   });
 
   // Registration is complete on its own: the account is active and signs in immediately, with
@@ -184,8 +191,12 @@ const updateProfile = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, message: 'Name is required.' });
   }
 
+  const allowedFieldsForRole = user.role === 'resident' ? residentProfileFields : updateableProfileFields;
+
   Object.keys(body).forEach((field) => {
-    user[field] = body[field];
+    if (allowedFieldsForRole.includes(field)) {
+      user[field] = body[field];
+    }
   });
 
   if (user.verificationStatus === 'needs_correction') {
@@ -215,7 +226,7 @@ const isNotFutureDate = (value) => {
   return !Number.isNaN(date.getTime()) && date.getTime() <= Date.now();
 };
 
-const validateVerificationPayload = (body) => {
+const validateVerificationPayload = (body, role) => {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return 'A JSON object is required.';
   }
@@ -225,17 +236,18 @@ const validateVerificationPayload = (body) => {
     return `Unexpected field: ${unexpectedField}.`;
   }
 
-  const required = ['name', 'dateOfBirth', 'contactNo', 'address', 'barangay', 'studentID', 'course', 'yearLevel', 'school'];
-  const missing = required.find((field) => !String(body[field] ?? '').trim());
+  const requirements = verificationRequirementsFor(role);
+  const missing = requirements.fields.find((field) => !String(body[field] ?? '').trim());
   if (missing) {
-    return 'Please provide all required personal and student information.';
+    return requirements.missingMessage;
   }
 
-  if (!isNotFutureDate(body.dateOfBirth)) {
+  if (body.dateOfBirth !== undefined && body.dateOfBirth !== null && body.dateOfBirth !== '' && !isNotFutureDate(body.dateOfBirth)) {
     return 'Date of birth must be a valid date and cannot be in the future.';
   }
 
-  if (!Number.isInteger(Number(body.yearLevel)) || Number(body.yearLevel) < 1) {
+  if (body.yearLevel !== undefined && body.yearLevel !== null && body.yearLevel !== ''
+    && (!Number.isInteger(Number(body.yearLevel)) || Number(body.yearLevel) < 1)) {
     return 'Year level must be a positive whole number.';
   }
 
@@ -307,7 +319,7 @@ const submitVerificationProfile = asyncHandler(async (req, res) => {
 
   let validationError;
   try {
-    validationError = validateVerificationPayload(req.body);
+    validationError = validateVerificationPayload(req.body, user.role);
   } catch (error) {
     return res.status(400).json({ success: false, message: error.message });
   }
@@ -318,14 +330,20 @@ const submitVerificationProfile = asyncHandler(async (req, res) => {
   const { name, dateOfBirth, contactNo, address, barangay, studentID, course, yearLevel, school, father, mother, household } = req.body;
 
   user.name = String(name).trim();
-  user.dateOfBirth = dateOfBirth;
   user.contactNo = String(contactNo).trim();
-  user.address = String(address).trim();
   user.barangay = String(barangay).trim();
-  user.studentID = String(studentID).trim();
-  user.course = String(course).trim();
-  user.yearLevel = Number(yearLevel);
-  user.school = String(school).trim();
+  if (address !== undefined) user.address = String(address).trim();
+  if (dateOfBirth !== undefined && dateOfBirth !== null && dateOfBirth !== '') user.dateOfBirth = dateOfBirth;
+
+  // School details are only collected from students; a resident submission leaves whatever
+  // the account already had untouched.
+  if (user.role !== 'resident') {
+    user.studentID = String(studentID).trim();
+    user.course = String(course).trim();
+    user.yearLevel = Number(yearLevel);
+    user.school = String(school).trim();
+  }
+
   user.father = cleanParentFields(father);
   user.mother = cleanParentFields(mother);
   user.household = household || {};

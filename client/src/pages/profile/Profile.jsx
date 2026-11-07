@@ -48,7 +48,10 @@ export default function Profile() {
     try {
       setSaving(true);
       setError('');
-      await updateProfile(form);
+      const payload = user?.role === 'resident'
+        ? { name: form.name, barangay: form.barangay, contactNo: form.contactNo, aidCategory: form.aidCategory }
+        : form;
+      await updateProfile(payload);
       await refreshUser();
       setSuccess('Profile updated successfully.');
       setEditing(false);
@@ -155,7 +158,8 @@ export default function Profile() {
             ) : (
               <>
                 <dl className="divide-y divide-gray-100">
-                  {profileFields.filter(([field]) => user?.[field] !== undefined && user[field] !== null && user[field] !== '').map(([field, label]) => (
+                  {profileFields.filter(([field]) => (user?.role !== 'resident' || !['studentID', 'course', 'yearLevel'].includes(field))
+                    && user?.[field] !== undefined && user[field] !== null && user[field] !== '').map(([field, label]) => (
                     <div className="flex items-start justify-between gap-5 py-3" key={field}>
                       <dt className="text-sm font-semibold text-gray-500">{label}</dt>
                       <dd className="text-right text-sm text-gray-800">{field === 'yearLevel' ? `Year ${user[field]}` : user[field]}</dd>

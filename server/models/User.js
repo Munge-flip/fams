@@ -48,4 +48,12 @@ const userSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now },
 });
 
+// Only students are looked up by Student ID, and that value is optional at registration.
+// A partial unique index keeps two residents (or two students without an ID) from colliding
+// on a shared missing value, while two students can never register the same ID.
+userSchema.index(
+  { studentID: 1 },
+  { unique: true, partialFilterExpression: { role: 'student', studentID: { $type: 'string' } } }
+);
+
 module.exports = mongoose.model('User', userSchema);
