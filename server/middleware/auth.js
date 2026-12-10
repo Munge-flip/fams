@@ -36,7 +36,7 @@ const protect = asyncHandler(async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(decoded.id);
+    const user = await User.findById(decoded.id).populate('barangay', 'name city province');
 
     if (!user) {
       return res.status(401).json({ success: false, message: 'The authenticated user no longer exists.' });

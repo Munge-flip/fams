@@ -5,12 +5,12 @@ import { getProgramBeneficiaries } from '../../services/programService';
 
 const statusClasses = {
   approved: 'bg-green-100 text-green-800',
-  cash_released: 'bg-emerald-100 text-emerald-900',
+  released: 'bg-emerald-100 text-emerald-900',
 };
 
 const statusLabels = {
   approved: 'Accepted',
-  cash_released: 'Released',
+  released: 'Released',
 };
 
 const formatDate = (value) => value ? new Intl.DateTimeFormat('en-PH', {
@@ -52,7 +52,7 @@ export default function AdminProgramBeneficiaries() {
 
   const changeStatus = async (application, status) => {
     const name = application.applicant?.name || 'this beneficiary';
-    const action = status === 'cash_released' ? 'Mark as released' : 'Undo the release for';
+    const action = status === 'released' ? 'Mark as released' : 'Undo the release for';
     if (!window.confirm(`${action} ${name}?`)) return;
 
     try {
@@ -60,7 +60,7 @@ export default function AdminProgramBeneficiaries() {
       setError('');
       setMessage('');
       await updateApplicationStatus(application._id, { status });
-      setMessage(status === 'cash_released' ? `${name} has been marked as released.` : `The release for ${name} has been undone.`);
+      setMessage(status === 'released' ? `${name} has been marked as released.` : `The release for ${name} has been undone.`);
       await loadBeneficiaries();
     } catch (requestErrorValue) {
       setError(requestError(requestErrorValue, 'Unable to update this beneficiary. Please try again.'));
@@ -70,7 +70,7 @@ export default function AdminProgramBeneficiaries() {
   };
 
   const acceptedCount = beneficiaries.filter((application) => application.status === 'approved').length;
-  const releasedCount = beneficiaries.filter((application) => application.status === 'cash_released').length;
+  const releasedCount = beneficiaries.filter((application) => application.status === 'released').length;
   // Accepted and released beneficiaries both hold a slot, so this total matches the
   // occupied count shown in the programs table.
   const occupiedCount = acceptedCount + releasedCount;
@@ -123,7 +123,6 @@ export default function AdminProgramBeneficiaries() {
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
                 <tr>
                   <th className="px-5 py-3 font-semibold sm:px-6" scope="col">Beneficiary</th>
-                  <th className="px-5 py-3 font-semibold" scope="col">Student ID</th>
                   <th className="px-5 py-3 font-semibold" scope="col">Barangay</th>
                   <th className="px-5 py-3 font-semibold" scope="col">Accepted</th>
                   <th className="px-5 py-3 font-semibold" scope="col">Status</th>
@@ -133,22 +132,21 @@ export default function AdminProgramBeneficiaries() {
               <tbody className="divide-y divide-gray-100 text-sm">
                 {beneficiaries.map((application) => {
                   const busy = actionId === application._id;
-                  const released = application.status === 'cash_released';
+                  const released = application.status === 'released';
                   return (
                     <tr className="bg-white" key={application._id}>
                       <td className="px-5 py-4 sm:px-6">
                         <p className="font-semibold text-black">{application.applicant?.name || 'Beneficiary unavailable'}</p>
                         <p className="mt-1 text-xs text-gray-500">{application.applicant?.email || 'Email not available'}</p>
                       </td>
-                      <td className="px-5 py-4 text-gray-700">{application.applicant?.studentID || '—'}</td>
-                      <td className="px-5 py-4 text-gray-700">{application.applicant?.barangay || '—'}</td>
+                      <td className="px-5 py-4 text-gray-700">{application.applicant?.barangay?.name || '—'}</td>
                       <td className="whitespace-nowrap px-5 py-4 text-gray-700">{formatDate(application.submittedAt)}</td>
                       <td className="px-5 py-4"><span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${statusClasses[application.status] || statusClasses.approved}`}>{statusLabels[application.status] || application.status}</span></td>
                       <td className="px-5 py-4 sm:px-6">
                         <button
                           className={`min-h-9 rounded-lg border px-3 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-60 ${released ? 'border-gray-300 text-gray-800' : 'border-green-300 text-green-800'}`}
                           type="button"
-                          onClick={() => changeStatus(application, released ? 'approved' : 'cash_released')}
+                          onClick={() => changeStatus(application, released ? 'approved' : 'released')}
                           disabled={busy}
                         >
                           {busy ? 'Saving…' : released ? 'Undo' : 'Mark released'}

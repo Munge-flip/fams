@@ -7,7 +7,6 @@ import { formatTimeRange } from '../../utils/datetime';
 const documentLabels = {
   valid_id: 'Valid ID',
   certificate_of_indigency: 'Certificate of Indigency',
-  grades: 'Grades',
   other: 'Other supporting document',
 };
 
@@ -16,7 +15,7 @@ const statusClasses = {
   under_review: 'bg-blue-100 text-blue-800',
   approved: 'bg-green-100 text-green-800',
   denied: 'bg-red-100 text-red-800',
-  cash_released: 'bg-emerald-100 text-emerald-900',
+  released: 'bg-emerald-100 text-emerald-900',
 };
 
 const statusLabel = (status) => ({
@@ -24,15 +23,15 @@ const statusLabel = (status) => ({
   under_review: 'Under review',
   approved: 'Approved',
   denied: 'Denied',
-  cash_released: 'Cash released',
+  released: 'Released',
 }[status] || status);
 
 const transitions = {
   submitted: [{ status: 'under_review', label: 'Mark under review' }],
   under_review: [{ status: 'approved', label: 'Approve' }, { status: 'denied', label: 'Deny' }],
-  approved: [{ status: 'cash_released', label: 'Mark cash released' }],
+  approved: [{ status: 'released', label: 'Mark released' }],
   denied: [],
-  cash_released: [{ status: 'approved', label: 'Undo cash release' }],
+  released: [{ status: 'approved', label: 'Undo release' }],
 };
 
 const formatDate = (value) => value ? new Intl.DateTimeFormat('en-PH', {
@@ -158,7 +157,7 @@ export default function AdminApplicationDetail() {
       </section>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-2">
-        <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"><h2 className="text-lg font-bold text-black">Applicant</h2><dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2"><DataRow label="Name" value={applicant.name} /><DataRow label="Email" value={applicant.email} /><DataRow label="Contact number" value={applicant.contactNo} />{applicant.role === 'resident' ? <DataRow label="Account type" value="Resident" /> : <DataRow label="Student ID" value={applicant.studentID} />}<DataRow label="Barangay" value={applicant.barangay} /></dl></section>
+        <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"><h2 className="text-lg font-bold text-black">Applicant</h2><dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2"><DataRow label="Name" value={applicant.name} /><DataRow label="Email" value={applicant.email} /><DataRow label="Contact number" value={applicant.contactNo} /><DataRow label="Account type" value="Resident" /><DataRow label="Barangay" value={applicant.barangay?.name} /></dl></section>
         <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"><h2 className="text-lg font-bold text-black">Application</h2><dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2"><DataRow label="Submitted" value={formatDate(application.submittedAt)} /><DataRow label="Last updated" value={formatDate(application.updatedAt)} /><DataRow label="Current status" value={statusLabel(application.status)} /></dl></section>
         <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"><h2 className="text-lg font-bold text-black">Personal information</h2><dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2"><DataRow label="Full name" value={personalInfo.fullName} /><DataRow label="Contact number" value={personalInfo.contactNo} /><DataRow label="Address" value={personalInfo.address} /><DataRow label="Birthdate" value={formatDate(personalInfo.birthdate)} /></dl></section>
         <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"><h2 className="text-lg font-bold text-black">Aid program</h2><dl className="mt-4 grid gap-4 text-sm"><DataRow label="Title" value={program.title} /><DataRow label="Description" value={program.description} /><DataRow label="Eligibility" value={program.eligibility} />{programAssistance && <DataRow label={program.assistanceType === 'food' ? 'Assistance' : 'Assistance amount'} value={programAssistance} />}<div className="grid gap-4 sm:grid-cols-2"><DataRow label="Category" value={program.category} /><DataRow label="Deadline" value={formatDate(program.deadline)} /><DataRow label="Slots" value={program.slots === undefined || program.slots === null ? '' : String(program.slots)} /><DataRow label="Program status" value={program.status} /></div>{program.releaseDetails?.date && <div className="mt-4 grid gap-4 rounded-lg bg-gray-50 p-3 sm:grid-cols-2"><DataRow label="Program release date" value={formatDate(program.releaseDetails.date)} /><DataRow label="Program release time" value={formatTimeRange(program.releaseDetails.timeStart, program.releaseDetails.timeEnd)} /><DataRow label="Program release location" value={program.releaseDetails.location} />{program.releaseDetails.instructions && <DataRow label="Release instructions" value={program.releaseDetails.instructions} />}</div>}</dl></section>

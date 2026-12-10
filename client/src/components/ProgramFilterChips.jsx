@@ -12,14 +12,14 @@ const chipLabel = 'truncate text-xs font-semibold';
 const chipIdle = 'border-gray-300 bg-white text-gray-700 hover:border-gray-400';
 const chipSelected = 'border-blue-600 bg-blue-600 text-white';
 
-export default function ProgramFilterChips({ options, filters, onChange, onClear }) {
+export default function ProgramFilterChips({ options, filters, onChange, onClear, className = 'mt-3' }) {
   const withAll = (allLabel, values, format) => [
     { value: '', label: allLabel },
     ...values.map((value) => ({ value, label: format(value) })),
   ];
 
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Program filters">
+    <div className={`${className} flex flex-wrap items-center gap-2`} role="group" aria-label="Program filters">
       <FilterDropdown
         label="Filter by category"
         options={withAll('All categories', options.categories, categoryLabel)}

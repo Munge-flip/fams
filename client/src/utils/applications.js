@@ -1,6 +1,6 @@
 // Mirrors `activeApplicationStatuses` in server/controllers/applicationController.js.
 // `denied` is the only status that frees a beneficiary to apply again.
-export const ACTIVE_APPLICATION_STATUSES = ['submitted', 'under_review', 'approved', 'cash_released'];
+export const ACTIVE_APPLICATION_STATUSES = ['submitted', 'under_review', 'approved', 'released'];
 
 export const isActiveApplication = (application) => (
   Boolean(application) && ACTIVE_APPLICATION_STATUSES.includes(application.status)
@@ -37,7 +37,7 @@ export const activeApplicationForProgram = (applications, programId) => {
 };
 
 // Status reached when the aid has been handed over (see the Application status enum).
-export const RELEASED_APPLICATION_STATUS = 'cash_released';
+export const RELEASED_APPLICATION_STATUS = 'released';
 
 // Programs the current beneficiary has already received aid for. Their deadline is no
 // longer actionable for that user, while every other user keeps seeing the program.

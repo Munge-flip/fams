@@ -1,23 +1,23 @@
 // Single source of truth for application status semantics. Controllers must import
 // from here instead of redeclaring status sets, so slot accounting can never drift.
 
-const applicationStatuses = ['submitted', 'under_review', 'approved', 'denied', 'cash_released'];
+const applicationStatuses = ['submitted', 'under_review', 'approved', 'denied', 'released'];
 
 // A beneficiary may only reapply after `denied`; every other status is an active
-// claim on the program (cash_released is the completed form of an approval).
-const activeApplicationStatuses = ['submitted', 'under_review', 'approved', 'cash_released'];
+// claim on the program (`released` is the completed form of an approval).
+const activeApplicationStatuses = ['submitted', 'under_review', 'approved', 'released'];
 
 // Statuses that occupy a slot. Accepted beneficiaries hold a slot, and released aid
-// is permanent: `cash_released` occupies a slot exactly like `approved`. Only
+// is permanent: `released` occupies a slot exactly like `approved`. Only
 // `denied` and the in-review statuses (submitted, under_review) do not occupy one.
-const slotOccupyingStatuses = ['approved', 'cash_released'];
+const slotOccupyingStatuses = ['approved', 'released'];
 
 const applicationTransitions = {
   submitted: ['under_review'],
   under_review: ['approved', 'denied'],
-  approved: ['cash_released'],
+  approved: ['released'],
   denied: [],
-  cash_released: ['approved'],
+  released: ['approved'],
 };
 
 const occupiesSlot = (status) => slotOccupyingStatuses.includes(status);

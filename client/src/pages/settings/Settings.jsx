@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import EmailChangeForm from '../../components/EmailChangeForm';
 import PasswordChangeForm from '../../components/PasswordChangeForm';
 import RecoveryEmailForm from '../../components/RecoveryEmailForm';
-import StudentBottomNav from '../../components/StudentBottomNav';
 import { useAuth } from '../../context/AuthContext';
 
 const sectionClass = 'rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6';
@@ -59,9 +58,6 @@ export default function Settings({ withBottomNav = false }) {
   }
 
   return (
-    <main className="min-h-screen bg-gray-50 pb-28">
-      <div className="mx-auto w-full max-w-3xl px-5 py-7 sm:px-8">{content}</div>
-      <StudentBottomNav />
-    </main>
+    <main className="pb-28 md:pb-0">{content}</main>
   );
 }

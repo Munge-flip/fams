@@ -2,9 +2,9 @@ const { ipKeyGenerator, rateLimit } = require('express-rate-limit');
 const User = require('../models/User');
 
 // Limits for the account endpoints. Sign-in is keyed on the account being attacked, so ten bad
-// guesses against one account do not lock out everyone else behind the same school network,
-// barangay office or shared terminal. Registration is keyed on the connection, because what it
-// stops is one source mass-creating accounts.
+// guesses against one account do not lock out everyone else behind the same barangay office or
+// shared terminal. Registration is keyed on the connection, because what it stops is one source
+// mass-creating accounts.
 //
 // Read-only browsing is deliberately unthrottled, so the limiters are attached to individual
 // auth routes instead of the whole application.
@@ -28,37 +28,31 @@ const createLimiter = ({ windowMs, limit, message, skipSuccessfulRequests = fals
   message: { success: false, message },
 });
 
-// The sign-in key is the account behind the submitted identifier, resolved once per attempt.
-// Keying on the identifier as typed would hand out a second allowance to anyone who alternates
-// between a student's email address and their student ID, so the lookup mirrors the one the
-// sign-in handler already performs — same normalization, same $or — and keys on the account's
-// id instead. It reads the id and nothing else: whether the account exists never reaches the
-// response, which is why a limited sign-in reads the same for a real address and an invented
-// one, and why both are allowed exactly the same number of attempts.
+// The sign-in key is the account behind the submitted email, resolved once per attempt.
+// Keying on the address as typed would hand out a second allowance to anyone who changes
+// its capitalization, so the lookup mirrors the one the sign-in handler already performs —
+// same normalization, same field — and keys on the account's id instead. It reads the id
+// and nothing else: whether the account exists never reaches the response, which is why a
+// limited sign-in reads the same for a real address and an invented one, and why both are
+// allowed exactly the same number of attempts.
 //
-// Identifier forms that resolve to no single account — an invented address, or an ambiguous one
-// the handler refuses outright without checking a password — still have to be counted, or
-// probing would be the one thing left unlimited. They share a bucket per normalized identifier.
+// Addresses that resolve to no account still have to be counted, or probing would be the
+// one thing left unlimited. They share a bucket per normalized address.
 //
-// A request with no usable identifier, or one whose lookup fails (the request is going to fail
+// A request with no usable email, or one whose lookup fails (the request is going to fail
 // on the same database outage anyway), falls back to the caller's address. Every kind of key
 // carries its own namespace so two of them can never collide.
 const loginKey = async (req) => {
-  const identifier = req.body?.identifier;
+  const email = req.body?.email;
 
-  if (typeof identifier !== 'string' || !identifier.trim()) {
+  if (typeof email !== 'string' || !email.trim()) {
     return `ip:${ipKeyGenerator(req.ip)}`;
   }
 
-  const normalized = identifier.trim().toLowerCase();
+  const normalized = email.trim().toLowerCase();
 
   try {
-    const account = await User.findOne({
-      $or: [
-        { email: normalized },
-        { role: 'student', studentID: identifier.trim() },
-      ],
-    }).select('_id').lean();
+    const account = await User.findOne({ email: normalized }).select('_id').lean();
 
     return account ? `account:${account._id}` : `unknown:${normalized}`;
   } catch (error) {

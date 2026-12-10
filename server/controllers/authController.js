@@ -1,18 +1,17 @@
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
+const Barangay = require('../models/Barangay');
 const { clearedCookieOptions, cookieOptions } = require('../config/cookie');
 const asyncHandler = require('../utils/asyncHandler');
 const { createToken } = require('../utils/token');
-const { validateEmailDomain, validateEmailFormat } = require('../utils/validation');
-const { verificationRequirementsFor } = require('../utils/accountType');
+const { isValidObjectId, validateEmailDomain, validateEmailFormat } = require('../utils/validation');
 
 const allowedFields = [
-  'name', 'email', 'password', 'role', 'studentID', 'course', 'yearLevel',
+  'name', 'email', 'password',
   'barangay', 'contactNo', 'aidCategory', 'office', 'adminLevel',
 ];
 
-const updateableProfileFields = ['name', 'studentID', 'course', 'yearLevel', 'barangay', 'contactNo', 'aidCategory'];
-const residentProfileFields = ['name', 'barangay', 'contactNo', 'aidCategory'];
+const updateableProfileFields = ['name', 'contactNo', 'aidCategory'];
 
 // Single definition of the password policy, shared by registration and password changes.
 const validatePassword = (password) => {
@@ -74,18 +73,6 @@ const validateRegistration = (body) => {
     return passwordError;
   }
 
-  if (!['student', 'resident'].includes(body.role)) {
-    return 'Role must be student or resident.';
-  }
-
-  if (body.studentID !== undefined && (typeof body.studentID !== 'string' || !body.studentID.trim())) {
-    return 'Student ID must be a non-empty string when provided.';
-  }
-
-  if (body.yearLevel !== undefined && (!Number.isInteger(body.yearLevel) || body.yearLevel < 1)) {
-    return 'Year level must be a positive whole number when provided.';
-  }
-
   return null;
 };
 
@@ -102,19 +89,19 @@ const register = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, message: domainError });
   }
 
+  if (!isValidObjectId(req.body.barangay)) {
+    return res.status(400).json({ success: false, message: 'Select a valid barangay.' });
+  }
+
+  const barangay = await Barangay.findOne({ _id: req.body.barangay, status: 'active' });
+  if (!barangay) {
+    return res.status(400).json({ success: false, message: 'Select an active barangay.' });
+  }
+
   const email = req.body.email.trim().toLowerCase();
   const existingEmail = await User.findOne({ email });
   if (existingEmail) {
     return res.status(409).json({ success: false, message: 'An account with this email already exists.' });
-  }
-
-  const isStudent = req.body.role === 'student';
-  const studentID = isStudent ? req.body.studentID?.trim() : undefined;
-  if (studentID) {
-    const existingStudent = await User.findOne({ role: 'student', studentID });
-    if (existingStudent) {
-      return res.status(409).json({ success: false, message: 'An account with this student ID already exists.' });
-    }
   }
 
   const password = await bcrypt.hash(req.body.password, 12);
@@ -123,12 +110,12 @@ const register = asyncHandler(async (req, res) => {
     name: req.body.name.trim(),
     email,
     password,
-    studentID,
-    // Student-only details never land on a resident account, so residents never share a
-    // stored value (or a unique-index entry) for them.
-    course: isStudent ? req.body.course : undefined,
-    yearLevel: isStudent ? req.body.yearLevel : undefined,
+    // Registration always creates a resident account. Admin accounts are provisioned
+    // outside this endpoint, so a submitted `role` is rejected as an unexpected field.
+    role: 'resident',
+    barangay: barangay._id,
   });
+  await user.populate('barangay', 'name city province');
 
   // Registration is complete on its own: the account is active and signs in immediately, with
   // no email confirmation step and no dependency on mail delivery.
@@ -139,28 +126,18 @@ const register = asyncHandler(async (req, res) => {
 });
 
 const login = asyncHandler(async (req, res) => {
-  const { identifier, password } = req.body || {};
-  if (typeof identifier !== 'string' || !identifier.trim() || typeof password !== 'string' || !password) {
-    return res.status(400).json({ success: false, message: 'Email or Student ID and password are required.' });
+  const { email, password } = req.body || {};
+  if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
+    return res.status(400).json({ success: false, message: 'Email and password are required.' });
   }
 
-  const normalizedIdentifier = identifier.trim();
-  const matchingUsers = await User.find({
-    $or: [
-      { email: normalizedIdentifier.toLowerCase() },
-      { role: 'student', studentID: normalizedIdentifier },
-    ],
-  }).select('+password').limit(2);
-
-  if (matchingUsers.length > 1) {
-    return res.status(400).json({ success: false, message: 'Email or Student ID is ambiguous. Contact an administrator.' });
-  }
-
-  const user = matchingUsers[0];
+  const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+password');
 
   if (!user || !(await bcrypt.compare(password, user.password))) {
-    return res.status(401).json({ success: false, message: 'Invalid email or student ID, or password.' });
+    return res.status(401).json({ success: false, message: 'Invalid email or password.' });
   }
+
+  await user.populate('barangay', 'name city province');
 
   const token = createToken(user);
   res.cookie('fams_token', token, cookieOptions());
@@ -191,10 +168,8 @@ const updateProfile = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, message: 'Name is required.' });
   }
 
-  const allowedFieldsForRole = user.role === 'resident' ? residentProfileFields : updateableProfileFields;
-
   Object.keys(body).forEach((field) => {
-    if (allowedFieldsForRole.includes(field)) {
+    if (updateableProfileFields.includes(field)) {
       user[field] = body[field];
     }
   });
@@ -209,8 +184,7 @@ const updateProfile = asyncHandler(async (req, res) => {
 });
 
 const verificationProfileFields = [
-  'name', 'dateOfBirth', 'contactNo', 'address', 'barangay',
-  'studentID', 'course', 'yearLevel', 'school', 'email',
+  'name', 'dateOfBirth', 'contactNo', 'address', 'email',
   'father', 'mother', 'household',
 ];
 
@@ -226,7 +200,7 @@ const isNotFutureDate = (value) => {
   return !Number.isNaN(date.getTime()) && date.getTime() <= Date.now();
 };
 
-const validateVerificationPayload = (body, role) => {
+const validateVerificationPayload = (body) => {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return 'A JSON object is required.';
   }
@@ -236,19 +210,14 @@ const validateVerificationPayload = (body, role) => {
     return `Unexpected field: ${unexpectedField}.`;
   }
 
-  const requirements = verificationRequirementsFor(role);
-  const missing = requirements.fields.find((field) => !String(body[field] ?? '').trim());
+  const verificationRequiredFields = ['name', 'contactNo'];
+  const missing = verificationRequiredFields.find((field) => !String(body[field] ?? '').trim());
   if (missing) {
-    return requirements.missingMessage;
+    return 'Please provide your name and contact number.';
   }
 
   if (body.dateOfBirth !== undefined && body.dateOfBirth !== null && body.dateOfBirth !== '' && !isNotFutureDate(body.dateOfBirth)) {
     return 'Date of birth must be a valid date and cannot be in the future.';
-  }
-
-  if (body.yearLevel !== undefined && body.yearLevel !== null && body.yearLevel !== ''
-    && (!Number.isInteger(Number(body.yearLevel)) || Number(body.yearLevel) < 1)) {
-    return 'Year level must be a positive whole number.';
   }
 
   if (!contactPattern.test(String(body.contactNo).trim())) {
@@ -319,7 +288,7 @@ const submitVerificationProfile = asyncHandler(async (req, res) => {
 
   let validationError;
   try {
-    validationError = validateVerificationPayload(req.body, user.role);
+    validationError = validateVerificationPayload(req.body);
   } catch (error) {
     return res.status(400).json({ success: false, message: error.message });
   }
@@ -327,22 +296,12 @@ const submitVerificationProfile = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, message: validationError });
   }
 
-  const { name, dateOfBirth, contactNo, address, barangay, studentID, course, yearLevel, school, father, mother, household } = req.body;
+  const { name, dateOfBirth, contactNo, address, father, mother, household } = req.body;
 
   user.name = String(name).trim();
   user.contactNo = String(contactNo).trim();
-  user.barangay = String(barangay).trim();
   if (address !== undefined) user.address = String(address).trim();
   if (dateOfBirth !== undefined && dateOfBirth !== null && dateOfBirth !== '') user.dateOfBirth = dateOfBirth;
-
-  // School details are only collected from students; a resident submission leaves whatever
-  // the account already had untouched.
-  if (user.role !== 'resident') {
-    user.studentID = String(studentID).trim();
-    user.course = String(course).trim();
-    user.yearLevel = Number(yearLevel);
-    user.school = String(school).trim();
-  }
 
   user.father = cleanParentFields(father);
   user.mother = cleanParentFields(mother);
@@ -387,7 +346,9 @@ const authorizePassword = async (req, res, allowedFields) => {
     return null;
   }
 
-  const user = await User.findById(req.user._id).select('+password');
+  const user = await User.findById(req.user._id)
+    .select('+password')
+    .populate('barangay', 'name city province');
   if (!user || !(await bcrypt.compare(body.currentPassword, user.password))) {
     res.status(401).json({ success: false, message: 'Your current password is incorrect.' });
     return null;

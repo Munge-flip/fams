@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
 export default function Login() {
-  const [form, setForm] = useState({ identifier: '', password: '' });
+  const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const { login } = useAuth();
@@ -18,14 +18,14 @@ export default function Login() {
     event.preventDefault();
     setError('');
 
-    if (!form.identifier.trim() || !form.password) {
-      setError('Enter your email or student ID and password.');
+    if (!form.email.trim() || !form.password) {
+      setError('Enter your email and password.');
       return;
     }
 
     setSubmitting(true);
     try {
-      const user = await login({ identifier: form.identifier.trim(), password: form.password });
+      const user = await login({ email: form.email.trim(), password: form.password });
       navigate(user.role === 'admin' ? '/admin' : '/dashboard', { replace: true });
     } catch (requestError) {
       setError(requestError.message);
@@ -35,21 +35,22 @@ export default function Login() {
   };
 
   return (
-    <main className="min-h-screen bg-gray-50 px-5 py-10 sm:px-8">
-      <section className="mx-auto w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
+    <main className="grid min-h-screen place-items-center bg-gray-50 px-4 py-10 sm:px-6 lg:px-8">
+      <section className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
         <p className="text-sm font-semibold tracking-[0.2em] text-gray-600">FAMS</p>
         <h1 className="mt-4 text-3xl font-bold tracking-tight text-black">Welcome back</h1>
         <p className="mt-2 text-sm leading-6 text-gray-600">Sign in to manage your financial assistance account.</p>
 
         <form className="mt-8 space-y-5" onSubmit={handleSubmit} noValidate>
           {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
-          <label className="block text-sm font-medium text-gray-900" htmlFor="identifier">
-            Email or student ID
+          <label className="block text-sm font-medium text-gray-900" htmlFor="email">
+            Email address
             <input
               className="mt-2 block w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-base text-gray-950 outline-none transition focus:border-black focus:ring-2 focus:ring-black/15"
-              id="identifier"
-              name="identifier"
-              value={form.identifier}
+              id="email"
+              name="email"
+              type="email"
+              value={form.email}
               onChange={handleChange}
               autoComplete="username"
               disabled={submitting}

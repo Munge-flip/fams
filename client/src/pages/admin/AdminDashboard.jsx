@@ -9,10 +9,10 @@ const statusClasses = {
   under_review: 'bg-blue-100 text-blue-800',
   approved: 'bg-green-100 text-green-800',
   denied: 'bg-red-100 text-red-800',
-  cash_released: 'bg-emerald-100 text-emerald-900',
+  released: 'bg-emerald-100 text-emerald-900',
 };
 
-const statusLabel = (status) => ({ submitted: 'Submitted', under_review: 'Under review', approved: 'Approved', denied: 'Denied', cash_released: 'Cash released' }[status] || status);
+const statusLabel = (status) => ({ submitted: 'Submitted', under_review: 'Under review', approved: 'Approved', denied: 'Denied', released: 'Released' }[status] || status);
 
 const verificationClasses = {
   incomplete: 'bg-gray-200 text-gray-800',
@@ -110,7 +110,7 @@ export default function AdminDashboard() {
   const applicationCounts = useMemo(() => ({
     pending: applications.filter((application) => ['submitted', 'under_review'].includes(application.status)).length,
     approved: applications.filter((application) => application.status === 'approved').length,
-    cashReleased: applications.filter((application) => application.status === 'cash_released').length,
+    released: applications.filter((application) => application.status === 'released').length,
   }), [applications]);
 
   const recentApplications = useMemo(() => [...applications]
@@ -123,7 +123,7 @@ export default function AdminDashboard() {
     { label: 'Active Programs', detail: 'Programs currently available to applicants.', loading: programsLoading, error: programsError, value: programs.length, action: { to: '/admin/programs', label: 'Manage programs' } },
     { label: 'Pending Applications', detail: 'Applications waiting for review.', loading: applicationsLoading, error: applicationsError, value: applicationCounts.pending },
     { label: 'Approved', detail: 'Applications approved for assistance.', loading: applicationsLoading, error: applicationsError, value: applicationCounts.approved },
-    { label: 'Cash Released', detail: 'Applications where assistance has been released.', loading: applicationsLoading, error: applicationsError, value: applicationCounts.cashReleased },
+    { label: 'Released', detail: 'Applications where assistance has been released.', loading: applicationsLoading, error: applicationsError, value: applicationCounts.released },
   ];
 
   return (
@@ -191,13 +191,12 @@ export default function AdminDashboard() {
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200 text-left">
               <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="px-5 py-3 font-semibold sm:px-6" scope="col">User</th><th className="px-5 py-3 font-semibold" scope="col">Student ID</th><th className="px-5 py-3 font-semibold" scope="col">Registered</th><th className="px-5 py-3 font-semibold" scope="col">Verification</th><th className="px-5 py-3 font-semibold sm:px-6" scope="col">Action</th></tr>
+                <tr><th className="px-5 py-3 font-semibold sm:px-6" scope="col">User</th><th className="px-5 py-3 font-semibold" scope="col">Registered</th><th className="px-5 py-3 font-semibold" scope="col">Verification</th><th className="px-5 py-3 font-semibold sm:px-6" scope="col">Action</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100 text-sm">
                 {recentUsers.map((user) => (
                   <tr className="bg-white" key={user._id}>
                     <td className="px-5 py-4 sm:px-6"><p className="font-semibold text-black">{user.name || 'Name unavailable'}</p><p className="mt-1 text-xs text-gray-500">{user.email || 'Email not available'}</p></td>
-                    <td className="px-5 py-4 text-gray-700">{user.role === 'resident' ? 'Resident' : user.studentID || '—'}</td>
                     <td className="whitespace-nowrap px-5 py-4 text-gray-700">{formatDate(user.createdAt)}</td>
                     <td className="px-5 py-4"><span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${verificationClasses[user.verificationStatus] || verificationClasses.incomplete}`}>{verificationLabel(user.verificationStatus)}</span></td>
                     <td className="px-5 py-4 sm:px-6"><Link className="inline-flex min-h-9 items-center rounded-lg border border-gray-300 px-3 text-xs font-bold text-gray-800" to={`/admin/users/${user._id}`}>Review</Link></td>

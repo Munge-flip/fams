@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ProgramCard from '../../components/ProgramCard';
 import ProgramFilterChips from '../../components/ProgramFilterChips';
-import StudentBottomNav from '../../components/StudentBottomNav';
 import { useAuth } from '../../context/AuthContext';
 import { getPrograms } from '../../services/programService';
 import { getApplications } from '../../services/applicationService';
@@ -77,8 +76,7 @@ export default function Dashboard() {
   }, [search, newestPrograms, filters]);
 
   return (
-    <main className="min-h-screen bg-gray-50 pb-24">
-      <div className="mx-auto w-full max-w-3xl px-5 py-7 sm:px-8">
+    <main className="pb-24 md:pb-0">
         <header className="flex items-start justify-between gap-4">
           <div>
             <p className="text-sm font-semibold tracking-[0.2em] text-gray-600">FAMS</p>
@@ -124,7 +122,7 @@ export default function Dashboard() {
           {error && <div className="mt-4 flex flex-col items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4"><p className="text-sm text-red-700" role="alert">{error}</p><button onClick={loadData} className="min-h-10 rounded-lg bg-red-100 px-4 text-sm font-bold text-red-800 disabled:opacity-50" disabled={loading}>Retry</button></div>}
           {!loading && !error && upcomingPrograms.length === 0 && <p className="mt-4 rounded-xl border border-gray-200 bg-white p-4 text-sm text-gray-600">No active program deadlines are available right now.</p>}
           {!loading && !error && upcomingPrograms.length > 0 && (
-            <ul className="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 pb-1 sm:-mx-8 sm:px-8">
+            <ul className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
               {upcomingPrograms.slice(0, 4).map((program) => (
                 <li className="w-28 shrink-0 rounded-lg border border-gray-200 bg-white px-3 py-2" key={program._id}>
                   <time className="block text-xs font-bold text-gray-700" dateTime={program.deadline}>{shortDeadline(program.deadline)}</time>
@@ -157,12 +155,10 @@ export default function Dashboard() {
             />
           )}
           {!loading && !error && discoveryPrograms.length === 0 && <p className="mt-4 rounded-xl border border-gray-200 bg-white p-4 text-sm text-gray-600">{search.trim() || hasActiveFilters(filters) ? 'No active programs match your search or filters. Try removing a filter.' : 'No active programs are available right now.'}</p>}
-          <div className="mt-4 space-y-4">
+          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {!loading && !error && discoveryPrograms.map((program) => <ProgramCard key={program._id} program={program} application={latestApplicationForProgram(applications, program._id)} />)}
           </div>
         </section>
-      </div>
-      <StudentBottomNav />
     </main>
   );
 }

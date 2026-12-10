@@ -12,7 +12,7 @@ const router = express.Router();
 
 router.get('/', protect, listApplications);
 router.get('/:id', protect, getApplication);
-router.post('/', protect, authorize('student', 'resident'), createApplication);
+router.post('/', protect, authorize('resident'), createApplication);
 router.put('/:id/status', protect, authorize('admin'), updateApplicationStatus);
 
 module.exports = router;

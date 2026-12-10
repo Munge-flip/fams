@@ -2,9 +2,12 @@ const AidProgram = require('../models/AidProgram');
 const Application = require('../models/Application');
 const asyncHandler = require('../utils/asyncHandler');
 const { slotOccupyingStatuses } = require('../utils/applicationStatus');
+const { barangayIdOf } = require('../utils/tenant');
 const { isValidDate, isValidObjectId } = require('../utils/validation');
 
-const programFields = ['title', 'description', 'eligibility', 'slots', 'deadline', 'category', 'status', 'releaseDetails', 'assistanceType', 'assistanceValue'];
+// `barangay` is accepted so a client that still sends it is ignored rather than rejected;
+// the tenant is always taken from the authenticated administrator.
+const programFields = ['title', 'description', 'eligibility', 'slots', 'deadline', 'category', 'status', 'releaseDetails', 'assistanceType', 'assistanceValue', 'barangay'];
 const categories = ['scholarship', 'barangay', 'emergency'];
 const statuses = ['active', 'closed'];
 const assistanceTypes = ['cash', 'food'];
@@ -141,6 +144,7 @@ const validateProgram = (body, partial = false) => {
 
 const normalizeProgramFields = (body) => {
   const normalized = { ...body };
+  delete normalized.barangay;
 
   for (const field of ['title', 'description', 'eligibility']) {
     if (normalized[field] !== undefined) {
@@ -184,9 +188,9 @@ const normalizeProgramFields = (body) => {
 };
 
 // Wire field `approvedCount` is kept for client compatibility; it counts every
-// slot-occupying status (approved + cash_released), not just `approved`.
+// slot-occupying status (approved + released), not just `approved`.
 // Occupied slots are derived from the applications themselves, so the count can never
-// drift. Released beneficiaries keep their slot: `approved` and `cash_released` both count.
+// drift. Released beneficiaries keep their slot: `approved` and `released` both count.
 const withApprovedCount = async (program) => ({
   ...program.toObject(),
   approvedCount: await Application.countDocuments({
@@ -204,7 +208,7 @@ const approvedCountsFor = async (programIds) => {
 };
 
 const listPrograms = asyncHandler(async (req, res) => {
-  const programs = await AidProgram.find({ status: 'active' }).sort({ createdAt: -1 });
+  const programs = await AidProgram.find({ status: 'active', barangay: barangayIdOf(req.user) }).sort({ createdAt: -1 });
   const counts = programs.length ? await approvedCountsFor(programs.map((program) => program._id)) : new Map();
   const data = programs.map((program) => ({ ...program.toObject(), approvedCount: counts.get(String(program._id)) || 0 }));
   return res.status(200).json({ success: true, data });
@@ -215,7 +219,7 @@ const getProgram = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, message: 'Invalid program identifier.' });
   }
 
-  const program = await AidProgram.findById(req.params.id);
+  const program = await AidProgram.findOne({ _id: req.params.id, barangay: barangayIdOf(req.user) });
   if (!program) {
     return res.status(404).json({ success: false, message: 'Aid program not found.' });
   }
@@ -233,6 +237,7 @@ const createProgram = asyncHandler(async (req, res) => {
   const program = await AidProgram.create({
     ...normalizeProgramFields({ assistanceType: 'cash', ...req.body }),
     createdBy: req.user._id,
+    barangay: barangayIdOf(req.user),
   });
 
   // A program that was just created cannot have applications yet.
@@ -249,8 +254,8 @@ const updateProgram = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, message: validationError });
   }
 
-  const program = await AidProgram.findByIdAndUpdate(
-    req.params.id,
+  const program = await AidProgram.findOneAndUpdate(
+    { _id: req.params.id, barangay: barangayIdOf(req.user) },
     normalizeProgramFields(req.body),
     { new: true, runValidators: true },
   );
@@ -267,7 +272,7 @@ const deleteProgram = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, message: 'Invalid program identifier.' });
   }
 
-  const program = await AidProgram.findById(req.params.id);
+  const program = await AidProgram.findOne({ _id: req.params.id, barangay: barangayIdOf(req.user) });
   if (!program) {
     return res.status(404).json({ success: false, message: 'Aid program not found.' });
   }

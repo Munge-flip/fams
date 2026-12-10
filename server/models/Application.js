@@ -5,7 +5,7 @@ const applicationSchema = new mongoose.Schema({
   program: { type: mongoose.Schema.Types.ObjectId, ref: 'AidProgram' },
   status: {
     type: String,
-    enum: ['submitted', 'under_review', 'approved', 'denied', 'cash_released'],
+    enum: ['submitted', 'under_review', 'approved', 'denied', 'released'],
     default: 'submitted',
   },
   personalInfo: {

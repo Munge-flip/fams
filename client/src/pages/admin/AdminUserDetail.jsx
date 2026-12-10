@@ -154,32 +154,17 @@ export default function AdminUserDetail() {
         </div>
       </section>
 
-      <div className="mt-5 grid gap-5 xl:grid-cols-2">
-        <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-bold text-black">Personal Information</h2>
-          <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
-            <DataRow label="Full name" value={user.name} />
-            <DataRow label="Date of birth" value={user.dateOfBirth ? `${formatDate(user.dateOfBirth)} (age ${calculateAge(user.dateOfBirth)})` : ''} />
-            <DataRow label="Contact number" value={user.contactNo} />
-            <DataRow label="Email" value={user.email} />
-            <DataRow label="Address" value={user.address} />
-            <DataRow label="Barangay" value={user.barangay} />
-          </dl>
-        </section>
-        <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-bold text-black">Student Information</h2>
-          {user.role === 'resident' ? (
-            <p className="mt-4 text-sm text-gray-600">This beneficiary registered as a resident, so school details are not collected.</p>
-          ) : (
-            <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
-              <DataRow label="Student ID" value={user.studentID} />
-              <DataRow label="Course / program" value={user.course} />
-              <DataRow label="Year level" value={user.yearLevel === undefined || user.yearLevel === null || user.yearLevel === '' ? '' : String(user.yearLevel)} />
-              <DataRow label="School" value={user.school} />
-            </dl>
-          )}
-        </section>
-      </div>
+      <section className="mt-5 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-black">Personal Information</h2>
+        <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+          <DataRow label="Full name" value={user.name} />
+          <DataRow label="Date of birth" value={user.dateOfBirth ? `${formatDate(user.dateOfBirth)} (age ${calculateAge(user.dateOfBirth)})` : ''} />
+          <DataRow label="Contact number" value={user.contactNo} />
+          <DataRow label="Email" value={user.email} />
+          <DataRow label="Address" value={user.address} />
+          <DataRow label="Barangay" value={user.barangay?.name} />
+        </dl>
+      </section>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-2">
         <ParentSection title="Father's Information" parent={father} />

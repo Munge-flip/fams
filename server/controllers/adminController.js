@@ -3,9 +3,10 @@ const AidProgram = require('../models/AidProgram');
 const Application = require('../models/Application');
 const asyncHandler = require('../utils/asyncHandler');
 const { slotOccupyingStatuses } = require('../utils/applicationStatus');
+const { barangayIdOf } = require('../utils/tenant');
 const { isValidObjectId } = require('../utils/validation');
 
-const beneficiaryRoles = ['student', 'resident'];
+const beneficiaryRoles = ['resident'];
 const verificationStatuses = ['verified', 'needs_correction'];
 
 const toSafeUser = (user) => {
@@ -14,9 +15,10 @@ const toSafeUser = (user) => {
 };
 
 const listUsers = asyncHandler(async (req, res) => {
-  const users = await User.find({ role: { $in: beneficiaryRoles } })
+  const users = await User.find({ role: { $in: beneficiaryRoles }, barangay: barangayIdOf(req.user) })
     .sort({ createdAt: -1 })
-    .select('-password');
+    .select('-password')
+    .populate('barangay', 'name city province');
 
   return res.status(200).json({ success: true, data: users });
 });
@@ -26,7 +28,9 @@ const getUser = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, message: 'Invalid user identifier.' });
   }
 
-  const user = await User.findById(req.params.id).select('-password');
+  const user = await User.findOne({ _id: req.params.id, barangay: barangayIdOf(req.user) })
+    .select('-password')
+    .populate('barangay', 'name city province');
   if (!user) {
     return res.status(404).json({ success: false, message: 'User not found.' });
   }
@@ -48,7 +52,8 @@ const verifyUser = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, message: 'Remarks are required when requesting profile correction.' });
   }
 
-  const user = await User.findById(req.params.id);
+  const user = await User.findOne({ _id: req.params.id, barangay: barangayIdOf(req.user) })
+    .populate('barangay', 'name city province');
   if (!user) {
     return res.status(404).json({ success: false, message: 'User not found.' });
   }
@@ -65,7 +70,7 @@ const listProgramBeneficiaries = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, message: 'Invalid program identifier.' });
   }
 
-  const program = await AidProgram.findById(req.params.id);
+  const program = await AidProgram.findOne({ _id: req.params.id, barangay: barangayIdOf(req.user) });
   if (!program) {
     return res.status(404).json({ success: false, message: 'Aid program not found.' });
   }
@@ -77,7 +82,11 @@ const listProgramBeneficiaries = asyncHandler(async (req, res) => {
   // undo refresh it too), and rows never status-changed fall back to submission order.
   const beneficiaries = await Application.find({ program: program._id, status: { $in: slotOccupyingStatuses } })
     .sort({ updatedAt: -1, submittedAt: -1 })
-    .populate('applicant', 'name email studentID barangay contactNo');
+    .populate({
+      path: 'applicant',
+      select: 'name email barangay contactNo',
+      populate: { path: 'barangay', select: 'name city province' },
+    });
 
   return res.status(200).json({ success: true, data: { program, beneficiaries } });
 });

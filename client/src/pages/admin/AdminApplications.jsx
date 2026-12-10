@@ -7,7 +7,7 @@ const statusClasses = {
   under_review: 'bg-blue-100 text-blue-800',
   approved: 'bg-green-100 text-green-800',
   denied: 'bg-red-100 text-red-800',
-  cash_released: 'bg-emerald-100 text-emerald-900',
+  released: 'bg-emerald-100 text-emerald-900',
 };
 
 const statusLabel = (status) => ({
@@ -15,7 +15,7 @@ const statusLabel = (status) => ({
   under_review: 'Under review',
   approved: 'Approved',
   denied: 'Denied',
-  cash_released: 'Cash released',
+  released: 'Released',
 }[status] || status);
 
 const formatDate = (value) => value ? new Intl.DateTimeFormat('en-PH', {

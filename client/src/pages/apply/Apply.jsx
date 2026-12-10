@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import StudentBottomNav from '../../components/StudentBottomNav';
 import FilterDropdown from '../../components/FilterDropdown';
 import { StatusBadge } from '../../components/ApplicationStatus';
 import { useAuth } from '../../context/AuthContext';
@@ -12,13 +11,8 @@ import { activeApplicationForProgram } from '../../utils/applications';
 const documentLabels = {
   valid_id: 'Valid ID',
   certificate_of_indigency: 'Certificate of Indigency',
-  grades: 'Grades',
   other: 'Other supporting document',
 };
-
-const documentTypesForRole = (role) => (role === 'resident'
-  ? ['valid_id', 'certificate_of_indigency', 'other']
-  : Object.keys(documentLabels));
 
 const errorMessage = (error, fallback) => error.response?.data?.message || error.message || fallback;
 const dateValue = (value) => value ? new Date(value).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' }) : 'Not provided';
@@ -36,7 +30,6 @@ export default function Apply() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const isResident = user?.role === 'resident';
   const programId = searchParams.get('program');
   const [program, setProgram] = useState(null);
   const [loadingProgram, setLoadingProgram] = useState(true);
@@ -96,9 +89,7 @@ export default function Apply() {
 
   const continuePersonalInfo = () => {
     const errors = {};
-    const requiredFields = isResident
-      ? ['fullName', 'address', 'contactNo']
-      : ['fullName', 'birthdate', 'address', 'contactNo'];
+    const requiredFields = ['fullName', 'address', 'contactNo'];
     requiredFields.forEach((field) => {
       if (!String(personalInfo[field] || '').trim()) errors[field] = 'This field is required.';
     });
@@ -200,7 +191,6 @@ export default function Apply() {
             <Link className="inline-flex min-h-11 items-center justify-center rounded-lg bg-gray-200 px-4 text-sm font-semibold text-gray-800" to="/programs">Browse programs</Link>
           </div>
         </section>
-        <StudentBottomNav />
       </main>
     );
   }
@@ -224,14 +214,13 @@ export default function Apply() {
             <Link className="inline-flex min-h-11 items-center justify-center rounded-lg bg-gray-200 px-4 text-sm font-semibold text-gray-800" to="/programs">Browse other programs</Link>
           </div>
         </section>
-        <StudentBottomNav />
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-gray-50 pb-24">
-      <div className="mx-auto w-full max-w-2xl px-5 py-7 sm:px-8">
+    <main className="pb-24 md:pb-0">
+      <div className="mx-auto w-full max-w-3xl">
         <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-black underline underline-offset-4" to="/programs">Back to programs</Link>
         <p className="mt-4 text-sm font-semibold tracking-[0.2em] text-gray-600">FAMS APPLICATION</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-black">Apply for assistance</h1>
@@ -243,8 +232,8 @@ export default function Apply() {
           <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
             <h2 className="text-xl font-bold">Personal information</h2>
             <p className="mt-2 text-sm text-gray-600">Enter the information that will be included with your application.</p>
-            <div className="mt-5 space-y-4">
-              {[['fullName', 'Full name', 'text', true], ['birthdate', 'Birthdate', 'date', !isResident], ['address', 'Address', 'text', false], ['contactNo', 'Contact number', 'tel', false]].map(([name, label, type, readOnly]) => (
+            <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+              {[['fullName', 'Full name', 'text', true], ['birthdate', 'Birthdate', 'date', true], ['address', 'Address', 'text', false], ['contactNo', 'Contact number', 'tel', false]].map(([name, label, type, readOnly]) => (
                 <label className="block" key={name}>
                   <span className="text-sm font-semibold text-gray-800">{label}</span>
                   <input className={`mt-1.5 block min-h-12 w-full rounded-xl border px-3 text-base outline-none focus:border-black focus:ring-2 focus:ring-black/15 ${readOnly ? 'cursor-not-allowed border-gray-200 bg-gray-100 text-gray-600' : ''} ${fieldErrors[name] ? 'border-red-500' : 'border-gray-300'}`} name={name} type={type} value={personalInfo[name]} onChange={updatePersonalInfo} disabled={readOnly} aria-invalid={Boolean(fieldErrors[name])} />
@@ -259,7 +248,7 @@ export default function Apply() {
 
         {step === 2 && (() => {
           const usedDocTypes = [...new Set(documents.map(d => d.docType))];
-          const allowedDocTypes = documentTypesForRole(user?.role);
+          const allowedDocTypes = Object.keys(documentLabels);
           const availableDocTypes = Object.entries(documentLabels).filter(([value]) => allowedDocTypes.includes(value) && !usedDocTypes.includes(value));
           return (
             <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -355,7 +344,6 @@ export default function Apply() {
           );
         })()}
       </div>
-      <StudentBottomNav />
     </main>
   );
 }

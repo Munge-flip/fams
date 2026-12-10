@@ -1,12 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import StudentBottomNav from '../../components/StudentBottomNav';
 import { useAuth } from '../../context/AuthContext';
 import { updateProfile } from '../../services/authService';
 const profileFields = [
-  ['studentID', 'Student ID'],
-  ['course', 'Course'],
-  ['yearLevel', 'Year level'],
   ['barangay', 'Barangay'],
   ['contactNo', 'Contact number'],
   ['aidCategory', 'Aid category'],
@@ -25,10 +21,6 @@ export default function Profile() {
   const { user, logout, refreshUser } = useAuth();
   const [form, setForm] = useState({
     name: user?.name || '',
-    studentID: user?.studentID || '',
-    course: user?.course || '',
-    yearLevel: user?.yearLevel || '',
-    barangay: user?.barangay || '',
     contactNo: user?.contactNo || '',
     aidCategory: user?.aidCategory || '',
   });
@@ -48,9 +40,11 @@ export default function Profile() {
     try {
       setSaving(true);
       setError('');
-      const payload = user?.role === 'resident'
-        ? { name: form.name, barangay: form.barangay, contactNo: form.contactNo, aidCategory: form.aidCategory }
-        : form;
+      const payload = {
+        name: form.name,
+        contactNo: form.contactNo,
+        aidCategory: form.aidCategory,
+      };
       await updateProfile(payload);
       await refreshUser();
       setSuccess('Profile updated successfully.');
@@ -82,8 +76,7 @@ export default function Profile() {
   const verificationBadge = verificationBadges[user?.verificationStatus] || verificationBadges.incomplete;
 
   return (
-    <main className="min-h-screen bg-gray-50 pb-24">
-      <div className="mx-auto w-full max-w-3xl px-5 py-7 sm:px-8">
+    <main className="pb-24 md:pb-0">
         <div className="mb-8 flex flex-col gap-5">
           {user?.verificationStatus === 'needs_correction' && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">Your profile needs correction. {user.verificationRemarks && <span className="block mt-1">Remark: {user.verificationRemarks}</span>} <span className="block mt-1 font-semibold">Editing and saving this profile will submit it for re-verification.</span></div>}
         </div>
@@ -119,37 +112,17 @@ export default function Profile() {
                 <label className="block text-sm font-medium text-gray-900">Full name
                   <input className="mt-2 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" name="name" value={form.name} onChange={handleChange} />
                 </label>
-                {user?.role === 'student' && (
-                  <>
-                    <label className="block text-sm font-medium text-gray-900">Student ID
-                      <input className="mt-2 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" name="studentID" value={form.studentID} onChange={handleChange} />
-                    </label>
-                    <label className="block text-sm font-medium text-gray-900">Course
-                      <input className="mt-2 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" name="course" value={form.course} onChange={handleChange} />
-                    </label>
-                    <label className="block text-sm font-medium text-gray-900">Year level
-                      <input className="mt-2 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" name="yearLevel" type="number" value={form.yearLevel} onChange={handleChange} />
-                    </label>
-                  </>
-                )}
-                {user?.role === 'resident' && (
-                  <>
-                    <label className="block text-sm font-medium text-gray-900">Barangay
-                      <input className="mt-2 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" name="barangay" value={form.barangay} onChange={handleChange} />
-                    </label>
-                    <label className="block text-sm font-medium text-gray-900">Contact number
-                      <input className="mt-2 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" name="contactNo" value={form.contactNo} onChange={handleChange} />
-                    </label>
-                    <label className="block text-sm font-medium text-gray-900">Aid category
-                      <select className="mt-2 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" name="aidCategory" value={form.aidCategory} onChange={handleChange}>
-                        <option value="">Select a category</option>
-                        <option value="scholarship">Scholarship</option>
-                        <option value="barangay">Barangay</option>
-                        <option value="emergency">Emergency</option>
-                      </select>
-                    </label>
-                  </>
-                )}
+                <label className="block text-sm font-medium text-gray-900">Contact number
+                  <input className="mt-2 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" name="contactNo" value={form.contactNo} onChange={handleChange} />
+                </label>
+                <label className="block text-sm font-medium text-gray-900">Aid category
+                  <select className="mt-2 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" name="aidCategory" value={form.aidCategory} onChange={handleChange}>
+                    <option value="">Select a category</option>
+                    <option value="scholarship">Scholarship</option>
+                    <option value="barangay">Barangay</option>
+                    <option value="emergency">Emergency</option>
+                  </select>
+                </label>
                 <div className="flex gap-3 pt-2">
                   <button className="flex-1 rounded-lg bg-black px-4 py-2 text-sm font-semibold text-white" onClick={handleSave} disabled={saving}>Save</button>
                   <button className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700" onClick={() => setEditing(false)} disabled={saving}>Cancel</button>
@@ -158,11 +131,14 @@ export default function Profile() {
             ) : (
               <>
                 <dl className="divide-y divide-gray-100">
-                  {profileFields.filter(([field]) => (user?.role !== 'resident' || !['studentID', 'course', 'yearLevel'].includes(field))
-                    && user?.[field] !== undefined && user[field] !== null && user[field] !== '').map(([field, label]) => (
+                  {profileFields.map(([field, label]) => [
+                    field,
+                    label,
+                    field === 'barangay' ? user?.barangay?.name : user?.[field],
+                  ]).filter(([, , value]) => value !== undefined && value !== null && value !== '').map(([field, label, value]) => (
                     <div className="flex items-start justify-between gap-5 py-3" key={field}>
                       <dt className="text-sm font-semibold text-gray-500">{label}</dt>
-                      <dd className="text-right text-sm text-gray-800">{field === 'yearLevel' ? `Year ${user[field]}` : user[field]}</dd>
+                      <dd className="text-right text-sm text-gray-800">{value}</dd>
                     </div>
                   ))}
                 </dl>
@@ -192,8 +168,6 @@ export default function Profile() {
             {loggingOut ? 'Logging out…' : 'Log out'}
           </button>
         </section>
-      </div>
-      <StudentBottomNav />
     </main>
   );
 }

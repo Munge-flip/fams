@@ -7,12 +7,11 @@ const userSchema = new mongoose.Schema({
   // use the primary email.
   recoveryEmail: String,
   password: { type: String, select: false },
-  role: { type: String, enum: ['student', 'resident', 'admin'] },
+  role: { type: String, enum: ['resident', 'admin'], default: 'resident' },
   verificationStatus: { type: String, enum: ['incomplete', 'pending', 'verified', 'needs_correction'], default: 'incomplete' },
   verificationRemarks: { type: String, default: '' },
   dateOfBirth: Date,
   address: String,
-  school: String,
   father: {
     fullName: String,
     dob: Date,
@@ -37,23 +36,12 @@ const userSchema = new mongoose.Schema({
     primaryIncomeSource: String,
     secondaryIncomeSource: String
   },
-  studentID: String,
-  course: String,
-  yearLevel: Number,
-  barangay: String,
+  barangay: { type: mongoose.Schema.Types.ObjectId, ref: 'Barangay', required: true },
   contactNo: String,
   aidCategory: String,
   office: String,
   adminLevel: String,
   createdAt: { type: Date, default: Date.now },
 });
-
-// Only students are looked up by Student ID, and that value is optional at registration.
-// A partial unique index keeps two residents (or two students without an ID) from colliding
-// on a shared missing value, while two students can never register the same ID.
-userSchema.index(
-  { studentID: 1 },
-  { unique: true, partialFilterExpression: { role: 'student', studentID: { $type: 'string' } } }
-);
 
 module.exports = mongoose.model('User', userSchema);

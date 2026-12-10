@@ -1,6 +1,6 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import AuthenticatedLayout from './AuthenticatedLayout';
+import ResidentLayout from './ResidentLayout';
 
 function LoadingScreen() {
   return (
@@ -29,5 +29,9 @@ export function ProtectedRoute({ adminOnly = false }) {
   if (adminOnly && user.role !== 'admin') return <Navigate to="/dashboard" replace />;
   if (!adminOnly && user.role === 'admin') return <Navigate to="/admin" replace />;
 
-  return <AuthenticatedLayout />;
+  // AdminLayout supplies the whole chrome for `/admin/*`; nesting the resident shell here
+  // would stack a second navigation over it. Residents get the shared sidebar layout.
+  if (adminOnly) return <Outlet />;
+
+  return <ResidentLayout />;
 }

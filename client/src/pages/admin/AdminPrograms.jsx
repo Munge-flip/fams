@@ -66,7 +66,7 @@ const formatDate = (date) => new Intl.DateTimeFormat('en-PH', {
 }).format(new Date(date));
 
 // Reads the API's `approvedCount`, which counts every slot-occupying status
-// (approved + cash_released), not just `approved`.
+// (approved + released), not just `approved`.
 const approvedCountOf = (program) => (Number.isInteger(program.approvedCount) && program.approvedCount >= 0 ? program.approvedCount : 0);
 
 const slotLimitOf = (program) => {

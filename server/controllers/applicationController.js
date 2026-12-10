@@ -11,13 +11,14 @@ const {
   occupiesSlot,
   slotOccupyingStatuses,
 } = require('../utils/applicationStatus');
+const { barangayIdOf } = require('../utils/tenant');
 const { isPlainObject, isValidDate, isValidObjectId } = require('../utils/validation');
 
 const applicationFields = ['program', 'personalInfo', 'documents'];
 const personalInfoFields = ['fullName', 'address', 'contactNo', 'birthdate'];
 
 const applicationPopulation = [
-  { path: 'applicant', select: 'name email role studentID barangay contactNo' },
+  { path: 'applicant', select: 'name email role barangay contactNo', populate: { path: 'barangay', select: 'name city province' } },
   { path: 'program' },
   { path: 'documents' },
 ];
@@ -61,13 +62,21 @@ const normalizePersonalInfo = (personalInfo) => {
   return normalized;
 };
 
+// Applications inherit their tenant from their program, so an administrator's scope is the
+// set of program ids owned by their barangay. Residents stay scoped to their own records.
+const tenantProgramIds = async (user) => AidProgram.find({ barangay: barangayIdOf(user) }).distinct('_id');
+
 const getApplicationForUser = async (id, user) => {
-  const query = user.role === 'admin' ? { _id: id } : { _id: id, applicant: user._id };
-  return Application.findOne(query).populate(applicationPopulation);
+  const scope = user.role === 'admin'
+    ? { program: { $in: await tenantProgramIds(user) } }
+    : { applicant: user._id };
+  return Application.findOne({ _id: id, ...scope }).populate(applicationPopulation);
 };
 
 const listApplications = asyncHandler(async (req, res) => {
-  const query = req.user.role === 'admin' ? {} : { applicant: req.user._id };
+  const query = req.user.role === 'admin'
+    ? { program: { $in: await tenantProgramIds(req.user) } }
+    : { applicant: req.user._id };
   const applications = await Application.find(query).sort({ submittedAt: -1 }).populate(applicationPopulation);
   return res.status(200).json({ success: true, data: applications });
 });
@@ -127,7 +136,7 @@ const createApplication = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, message: 'Each document must be a valid uploaded document owned by your account.' });
   }
 
-  const program = await AidProgram.findById(req.body.program);
+  const program = await AidProgram.findOne({ _id: req.body.program, barangay: barangayIdOf(req.user) });
   if (!program) {
     return res.status(404).json({ success: false, message: 'Aid program not found.' });
   }
@@ -206,6 +215,13 @@ const updateApplicationStatus = asyncHandler(async (req, res) => {
     return res.status(404).json({ success: false, message: 'Application not found.' });
   }
 
+  // The administrator must own the program the application belongs to; a cross-tenant
+  // identifier reads exactly like a missing application.
+  const program = await AidProgram.findOne({ _id: application.program, barangay: barangayIdOf(req.user) });
+  if (!program) {
+    return res.status(404).json({ success: false, message: 'Application not found.' });
+  }
+
   if (application.status !== req.body.status && !applicationTransitions[application.status].includes(req.body.status)) {
     return res.status(400).json({ success: false, message: 'Invalid application status transition.' });
   }
@@ -213,12 +229,9 @@ const updateApplicationStatus = asyncHandler(async (req, res) => {
   // Accepting a beneficiary consumes a slot, so a free slot must remain. Releasing and
   // undoing a release keep the same slot, so those transitions are exempt from this check.
   if (!occupiesSlot(application.status) && occupiesSlot(req.body.status)) {
-    const program = await AidProgram.findById(application.program);
-    const occupiedCount = program
-      ? await Application.countDocuments({ program: program._id, status: { $in: slotOccupyingStatuses } })
-      : 0;
+    const occupiedCount = await Application.countDocuments({ program: program._id, status: { $in: slotOccupyingStatuses } });
 
-    if (program && isProgramFull(program.slots, occupiedCount)) {
+    if (isProgramFull(program.slots, occupiedCount)) {
       return res.status(409).json({ success: false, message: 'This program has reached its full number of slots.' });
     }
   }

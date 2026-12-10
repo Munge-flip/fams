@@ -11,6 +11,7 @@ const aidProgramSchema = new mongoose.Schema({
   assistanceType: { type: String, enum: ['cash', 'food'] },
   assistanceValue: { type: mongoose.Schema.Types.Mixed },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  barangay: { type: mongoose.Schema.Types.ObjectId, ref: 'Barangay', required: true },
   createdAt: { type: Date, default: Date.now },
   releaseDetails: {
     date: Date,
