@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { getCurrentUser, loginUser, logoutUser, registerUser } from '../services/authService';
+import { registerBarangay as registerBarangayAccount } from '../services/barangayService';
 
 const AuthContext = createContext(null);
 
@@ -60,6 +61,19 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const registerBarangay = useCallback(async (details) => {
+    try {
+      const response = await registerBarangayAccount(details);
+      const account = response.data?.user
+        ? { ...response.data.user, barangay: response.data.barangay || response.data.user.barangay }
+        : response.data;
+      setUser(account);
+      return response.data;
+    } catch (error) {
+      throw new Error(getErrorMessage(error, 'Unable to register your barangay.'));
+    }
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await logoutUser();
@@ -75,9 +89,10 @@ export function AuthProvider({ children }) {
     isAuthenticated: Boolean(user),
     login,
     register,
+    registerBarangay,
     logout,
     refreshUser,
-  }), [user, loading, login, register, logout, refreshUser]);
+  }), [user, loading, login, register, registerBarangay, logout, refreshUser]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

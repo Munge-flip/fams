@@ -2,6 +2,7 @@ const AidProgram = require('../models/AidProgram');
 const Application = require('../models/Application');
 const asyncHandler = require('../utils/asyncHandler');
 const { slotOccupyingStatuses } = require('../utils/applicationStatus');
+const { TRIAL_EXPIRED_MESSAGE, hasActiveSubscription } = require('../utils/subscription');
 const { barangayIdOf } = require('../utils/tenant');
 const { isValidDate, isValidObjectId } = require('../utils/validation');
 
@@ -228,6 +229,11 @@ const getProgram = asyncHandler(async (req, res) => {
 });
 
 const createProgram = asyncHandler(async (req, res) => {
+  const barangay = req.user?.barangay;
+  if (barangay && typeof barangay === 'object' && barangay.subscriptionStatus !== undefined && !hasActiveSubscription(barangay)) {
+    return res.status(403).json({ success: false, message: TRIAL_EXPIRED_MESSAGE });
+  }
+
   const validationError = validateProgram(req.body);
   if (validationError) {
     return res.status(400).json({ success: false, message: validationError });

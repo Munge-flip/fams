@@ -1,8 +1,17 @@
 const User = require('../models/User');
 const AidProgram = require('../models/AidProgram');
 const Application = require('../models/Application');
+const Barangay = require('../models/Barangay');
+const SubscriptionInvoice = require('../models/SubscriptionInvoice');
 const asyncHandler = require('../utils/asyncHandler');
 const { slotOccupyingStatuses } = require('../utils/applicationStatus');
+const {
+  PAYMENT_METHODS,
+  SUBSCRIPTION_PRICE,
+  billingPeriodEndFrom,
+  generateInvoiceNumber,
+  hasActiveSubscription,
+} = require('../utils/subscription');
 const { barangayIdOf } = require('../utils/tenant');
 const { isValidObjectId } = require('../utils/validation');
 
@@ -91,4 +100,114 @@ const listProgramBeneficiaries = asyncHandler(async (req, res) => {
   return res.status(200).json({ success: true, data: { program, beneficiaries } });
 });
 
-module.exports = { getUser, listProgramBeneficiaries, listUsers, verifyUser };
+const toBarangayObject = (barangay) => (
+  typeof barangay.toObject === 'function' ? barangay.toObject() : { ...barangay }
+);
+
+const populatedAdminBarangay = (user) => {
+  const barangay = user?.barangay;
+  if (barangay && typeof barangay === 'object' && barangay.subscriptionStatus !== undefined) {
+    return barangay;
+  }
+  return null;
+};
+
+const getSubscription = asyncHandler(async (req, res) => {
+  const barangayId = barangayIdOf(req.user);
+  if (!isValidObjectId(barangayId)) {
+    return res.status(400).json({ success: false, message: 'Your administrator account is not linked to a barangay.' });
+  }
+
+  const barangay = populatedAdminBarangay(req.user) || await Barangay.findById(barangayId);
+  if (!barangay) {
+    return res.status(404).json({ success: false, message: 'Barangay not found.' });
+  }
+
+  const invoices = await SubscriptionInvoice.find({ barangay: barangay._id }).sort({ paidAt: -1, createdAt: -1 });
+  const isActive = hasActiveSubscription(barangay);
+  const subscription = { ...toBarangayObject(barangay), isActive };
+
+  return res.status(200).json({
+    success: true,
+    data: {
+      ...subscription,
+      subscription,
+      barangay: toBarangayObject(barangay),
+      isActive,
+      invoices,
+    },
+  });
+});
+
+const checkoutSubscription = asyncHandler(async (req, res) => {
+  const body = req.body || {};
+
+  if (!PAYMENT_METHODS.includes(body.paymentMethod)) {
+    return res.status(400).json({ success: false, message: 'Select a valid payment method (GCash, Maya, or Bank Transfer).' });
+  }
+
+  if (typeof body.referenceNo !== 'string' || !body.referenceNo.trim()) {
+    return res.status(400).json({ success: false, message: 'Payment reference number is required.' });
+  }
+
+  const barangayId = barangayIdOf(req.user);
+  if (!isValidObjectId(barangayId)) {
+    return res.status(400).json({ success: false, message: 'Your administrator account is not linked to a barangay.' });
+  }
+
+  const barangay = populatedAdminBarangay(req.user) || await Barangay.findById(barangayId);
+  if (!barangay) {
+    return res.status(404).json({ success: false, message: 'Barangay not found.' });
+  }
+
+  const now = new Date();
+  const existingEnd = barangay.currentPeriodEnd ? new Date(barangay.currentPeriodEnd) : null;
+  const isCurrentlyActive = hasActiveSubscription(barangay);
+  const periodStart = isCurrentlyActive && existingEnd && existingEnd.getTime() > now.getTime()
+    ? existingEnd
+    : now;
+  const periodEnd = billingPeriodEndFrom(periodStart);
+
+  barangay.plan = 'standard';
+  barangay.subscriptionStatus = 'active';
+  barangay.currentPeriodEnd = periodEnd;
+  if (typeof barangay.save === 'function') {
+    await barangay.save();
+  }
+
+  const invoice = await SubscriptionInvoice.create({
+    invoiceNumber: generateInvoiceNumber(now),
+    barangay: barangay._id,
+    plan: 'standard',
+    amount: SUBSCRIPTION_PRICE,
+    paymentMethod: body.paymentMethod,
+    referenceNo: body.referenceNo.trim(),
+    status: 'paid',
+    periodStart,
+    periodEnd,
+    paidAt: now,
+  });
+
+  const isActive = hasActiveSubscription(barangay);
+  const subscription = { ...toBarangayObject(barangay), isActive };
+
+  return res.status(200).json({
+    success: true,
+    data: {
+      ...subscription,
+      subscription,
+      barangay: toBarangayObject(barangay),
+      isActive,
+      invoice,
+    },
+  });
+});
+
+module.exports = {
+  checkoutSubscription,
+  getSubscription,
+  getUser,
+  listProgramBeneficiaries,
+  listUsers,
+  verifyUser,
+};

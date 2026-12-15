@@ -4,6 +4,8 @@ import { ProtectedRoute, PublicOnlyRoute } from './components/RouteGuards';
 import AdminLayout from './components/AdminLayout';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
+import RegisterBarangay from './pages/auth/RegisterBarangay';
+import Landing from './pages/Landing';
 import Dashboard from './pages/dashboard/Dashboard';
 import Programs from './pages/programs/Programs';
 import Apply from './pages/apply/Apply';
@@ -17,6 +19,7 @@ import AdminApplicationDetail from './pages/admin/AdminApplicationDetail';
 import AdminUsers from './pages/admin/AdminUsers';
 import AdminUserDetail from './pages/admin/AdminUserDetail';
 import AdminProgramBeneficiaries from './pages/admin/AdminProgramBeneficiaries';
+import AdminSubscription from './pages/admin/AdminSubscription';
 import Settings from './pages/settings/Settings';
 
 export default function App() {
@@ -24,8 +27,10 @@ export default function App() {
     <>
       <Routes>
       <Route element={<PublicOnlyRoute />}>
+        <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/register-barangay" element={<RegisterBarangay />} />
       </Route>
       <Route element={<ProtectedRoute />}>
         <Route path="/dashboard" element={<Dashboard />} />
@@ -46,6 +51,7 @@ export default function App() {
           <Route path="applications/:id" element={<AdminApplicationDetail />} />
           <Route path="users" element={<AdminUsers />} />
           <Route path="users/:id" element={<AdminUserDetail />} />
+          <Route path="subscription" element={<AdminSubscription />} />
           <Route path="settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Route>

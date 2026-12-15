@@ -480,5 +480,6 @@ module.exports = {
   setRecoveryEmail,
   updateProfile,
   submitVerificationProfile,
+  validatePassword,
 };
 

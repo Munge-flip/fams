@@ -11,6 +11,7 @@ const {
   occupiesSlot,
   slotOccupyingStatuses,
 } = require('../utils/applicationStatus');
+const { TRIAL_EXPIRED_MESSAGE, hasActiveSubscription } = require('../utils/subscription');
 const { barangayIdOf } = require('../utils/tenant');
 const { isPlainObject, isValidDate, isValidObjectId } = require('../utils/validation');
 
@@ -188,6 +189,11 @@ const createApplication = asyncHandler(async (req, res) => {
 });
 
 const updateApplicationStatus = asyncHandler(async (req, res) => {
+  const barangay = req.user?.barangay;
+  if (barangay && typeof barangay === 'object' && barangay.subscriptionStatus !== undefined && !hasActiveSubscription(barangay)) {
+    return res.status(403).json({ success: false, message: TRIAL_EXPIRED_MESSAGE });
+  }
+
   if (!isValidObjectId(req.params.id)) {
     return res.status(400).json({ success: false, message: 'Invalid application identifier.' });
   }

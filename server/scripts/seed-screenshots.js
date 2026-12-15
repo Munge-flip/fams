@@ -13,6 +13,7 @@ const User = require('../models/User');
 const AidProgram = require('../models/AidProgram');
 const Application = require('../models/Application');
 const Document = require('../models/Document');
+const SubscriptionInvoice = require('../models/SubscriptionInvoice');
 const { syncSurigaoBarangays } = require('../utils/syncBarangays');
 
 const DEMO_PASSWORD = 'FamsDemo@2026';
@@ -30,6 +31,9 @@ const PROGRAM_TITLES = [
   'DSWD AICS Emergency Assistance',
 ];
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const daysFromNow = (days) => new Date(Date.now() + days * DAY_MS);
+
 const imageUrl = (filename) => `https://res.cloudinary.com/fams-screenshots/raw/upload/v1/fams-screenshots/${filename}`;
 const publicId = (filename) => `fams-screenshots/${filename.replace(/\.pdf$/i, '')}`;
 
@@ -40,17 +44,76 @@ const ensureBarangays = async () => {
     console.warn(`Barangay PSGC sync skipped: ${error.message}`);
   }
 
+  const subscriptionStates = {
+    Washington: {
+      plan: 'standard',
+      subscriptionStatus: 'active',
+      currentPeriodEnd: daysFromNow(28),
+    },
+    Mabuhay: {
+      plan: 'trial',
+      subscriptionStatus: 'trialing',
+      trialEndsAt: daysFromNow(11),
+      currentPeriodEnd: null,
+    },
+  };
+
   // Mabuhay is outside the city's 54 PSGC barangays but is part of the presentation data.
   for (const name of BARANGAY_NAMES) {
     await Barangay.updateOne(
       { name },
-      { $set: { city: CITY, province: PROVINCE, status: 'active' } },
+      {
+        $set: {
+          city: CITY,
+          province: PROVINCE,
+          status: 'active',
+          ...(subscriptionStates[name] || {}),
+        },
+      },
       { upsert: true },
     );
   }
 
   const documents = await Barangay.find({ name: { $in: BARANGAY_NAMES } });
   return new Map(documents.map((barangay) => [barangay.name, barangay]));
+};
+
+const seedSubscriptions = async (barangays) => {
+  const seededBarangayIds = BARANGAY_NAMES.map((name) => barangays.get(name)._id);
+
+  // Remove old invoices for the seeded tenants before re-inserting so re-runs stay idempotent.
+  await SubscriptionInvoice.deleteMany({ barangay: { $in: seededBarangayIds } });
+
+  const washington = barangays.get('Washington');
+  const year = new Date().getFullYear();
+  const invoices = await SubscriptionInvoice.create([
+    {
+      invoiceNumber: `INV-${year}-0001`,
+      barangay: washington._id,
+      plan: 'standard',
+      amount: 250,
+      paymentMethod: 'GCash',
+      referenceNo: `GCASH-${year}-0001`,
+      status: 'paid',
+      periodStart: daysFromNow(-32),
+      periodEnd: daysFromNow(-2),
+      paidAt: daysFromNow(-32),
+    },
+    {
+      invoiceNumber: `INV-${year}-0002`,
+      barangay: washington._id,
+      plan: 'standard',
+      amount: 250,
+      paymentMethod: 'Maya',
+      referenceNo: `MAYA-${year}-0002`,
+      status: 'paid',
+      periodStart: daysFromNow(-2),
+      periodEnd: daysFromNow(28),
+      paidAt: daysFromNow(-2),
+    },
+  ]);
+
+  return invoices.length;
 };
 
 const removePreviousSeed = async () => {
@@ -381,6 +444,7 @@ const run = async () => {
 
   const removed = await removePreviousSeed();
   const barangays = await ensureBarangays();
+  const subscriptionInvoices = await seedSubscriptions(barangays);
 
   const password = await bcrypt.hash(DEMO_PASSWORD, 12);
 
@@ -446,6 +510,7 @@ const run = async () => {
   console.log([
     `Removed previous seed: ${removed.users} users, ${removed.programs} programs, ${removed.applications} applications`,
     `Barangays ready: ${BARANGAY_NAMES.join(', ')}`,
+    `Subscription invoices seeded: ${subscriptionInvoices}`,
     `Users seeded: ${users.length}`,
     `Programs seeded: ${programs.length}`,
     `Applications seeded: ${applications.length}`,

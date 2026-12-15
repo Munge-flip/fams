@@ -48,6 +48,26 @@ const run = async () => {
 
   const syncedBarangays = await syncSurigaoBarangays();
 
+  const trialEndsAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+  const barangaysWithTrial = await Barangay.updateMany(
+    {
+      $or: [
+        { plan: { $exists: false } },
+        { plan: null },
+        { trialEndsAt: { $exists: false } },
+        { trialEndsAt: null },
+      ],
+    },
+    {
+      $set: {
+        plan: 'trial',
+        subscriptionStatus: 'trialing',
+        trialEndsAt,
+        currentPeriodEnd: null,
+      },
+    },
+  );
+
   const washington = await Barangay.findOne({ name: DEFAULT_BARANGAY }).select('_id');
   if (!washington) {
     throw new Error(`Barangay ${DEFAULT_BARANGAY} could not be created.`);
@@ -68,6 +88,7 @@ const run = async () => {
 
   console.log([
     `Barangays synced: ${syncedBarangays}`,
+    `Barangays initialized with 14-day trial: ${barangaysWithTrial.modifiedCount}`,
     `Students converted to residents: ${studentsToResidents.modifiedCount}`,
     `Applications marked released: ${releasedApplications.modifiedCount}`,
     `Users assigned to ${DEFAULT_BARANGAY}: ${usersAssigned}`,

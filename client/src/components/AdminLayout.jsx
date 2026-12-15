@@ -1,12 +1,14 @@
-import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getAdminSubscription } from '../services/subscriptionService';
 
 const navigation = [
   { label: 'Dashboard', to: '/admin', end: true },
   { label: 'Programs', to: '/admin/programs' },
   { label: 'Applications', to: '/admin/applications' },
   { label: 'Users', to: '/admin/users' },
+  { label: 'Subscription', to: '/admin/subscription' },
   { label: 'Settings', to: '/admin/settings' },
 ];
 
@@ -17,6 +19,30 @@ export default function AdminLayout() {
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState('');
+  const [subscription, setSubscription] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadSubscription = async () => {
+      try {
+        const response = await getAdminSubscription();
+        if (active) setSubscription(response.data);
+      } catch {
+        // The billing page surfaces subscription errors; the layout banner stays hidden here.
+        if (active) setSubscription(null);
+      }
+    };
+
+    loadSubscription();
+    const handleSubscriptionUpdate = () => loadSubscription();
+    window.addEventListener('fams:subscription-updated', handleSubscriptionUpdate);
+
+    return () => {
+      active = false;
+      window.removeEventListener('fams:subscription-updated', handleSubscriptionUpdate);
+    };
+  }, []);
 
   const handleLogout = async () => {
     if (!window.confirm('Log out of your FAMS administrator account?')) return;
@@ -74,6 +100,14 @@ export default function AdminLayout() {
           </div>
         </header>
         <main className="mx-auto w-full max-w-7xl px-5 py-7 sm:px-8 lg:px-10 lg:py-10">
+          {subscription && !subscription.isActive && (
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+              <p className="font-medium">Your 14-day free trial has expired. Subscribe to Barangay Standard (₱250/month) to continue creating programs and updating applications.</p>
+              <Link className="inline-flex min-h-10 items-center rounded-lg bg-black px-4 text-sm font-semibold text-white hover:bg-gray-800" to="/admin/subscription">
+                Subscribe now
+              </Link>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>
