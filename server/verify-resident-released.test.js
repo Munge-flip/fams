@@ -337,6 +337,9 @@ test('barangay listing seeds all 54 Surigao City barangays alphabetically', asyn
     province: 'Surigao del Norte',
   })));
 
+  // No seeded admin accounts exist in this fixture; the listing still computes hasAdmin.
+  User.find = () => chainable([]);
+
   const originalFetch = global.fetch;
   const originalWarn = console.warn;
   global.fetch = async () => { throw new Error('offline'); };

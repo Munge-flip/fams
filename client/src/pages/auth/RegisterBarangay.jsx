@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import PasswordField from '../../components/PasswordField';
 import { useAuth } from '../../context/AuthContext';
+import { getBarangays } from '../../services/barangayService';
 import { meetsPasswordRequirements } from '../../utils/password';
 
 const initialForm = {
-  barangayName: '',
-  city: 'Surigao City',
   province: 'Surigao del Norte',
+  city: 'Surigao City',
+  barangayId: '',
   adminName: '',
   email: '',
   password: '',
@@ -36,16 +37,86 @@ function Field({ label, name, type = 'text', ...inputProps }) {
   );
 }
 
+const citiesForProvince = (barangays, province) => {
+  const cities = [...new Set(
+    barangays
+      .filter((barangay) => barangay.province === province)
+      .map((barangay) => barangay.city)
+      .filter(Boolean),
+  )].sort((first, second) => first.localeCompare(second));
+
+  if (cities.length === 0) {
+    return ['Surigao City'];
+  }
+
+  return cities;
+};
+
 export default function RegisterBarangay() {
   const [form, setForm] = useState(initialForm);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [barangays, setBarangays] = useState([]);
+  const [loadingBarangays, setLoadingBarangays] = useState(true);
+  const [barangayLoadError, setBarangayLoadError] = useState('');
   const { registerBarangay } = useAuth();
   const navigate = useNavigate();
+
+  const loadBarangays = useCallback(async () => {
+    setLoadingBarangays(true);
+    setBarangayLoadError('');
+    try {
+      const response = await getBarangays();
+      setBarangays(response.data || []);
+    } catch {
+      setBarangayLoadError('Unable to load barangays. Check your connection and try again.');
+    } finally {
+      setLoadingBarangays(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadBarangays();
+  }, [loadBarangays]);
+
+  const provinces = useMemo(() => {
+    const available = new Set(barangays.map((barangay) => barangay.province).filter(Boolean));
+    if (available.size === 0) available.add('Surigao del Norte');
+    return [...available].sort((first, second) => first.localeCompare(second));
+  }, [barangays]);
+
+  const cities = useMemo(
+    () => citiesForProvince(barangays, form.province),
+    [barangays, form.province],
+  );
+
+  const filteredBarangays = useMemo(
+    () => barangays
+      .filter((barangay) => barangay.province === form.province && barangay.city === form.city)
+      .sort((first, second) => first.name.localeCompare(second.name)),
+    [barangays, form.province, form.city],
+  );
 
   const handleChange = (event) => {
     const { name, value } = event.target;
     setForm((current) => ({ ...current, [name]: value }));
+  };
+
+  const handleProvinceChange = (event) => {
+    const province = event.target.value;
+    const availableCities = citiesForProvince(barangays, province);
+    const nextCity = availableCities.includes('Surigao City') ? 'Surigao City' : availableCities[0];
+    setForm((current) => ({
+      ...current,
+      province,
+      city: nextCity,
+      barangayId: '',
+    }));
+  };
+
+  const handleCityChange = (event) => {
+    const city = event.target.value;
+    setForm((current) => ({ ...current, city, barangayId: '' }));
   };
 
   const selectPlan = (plan) => {
@@ -57,12 +128,12 @@ export default function RegisterBarangay() {
     event.preventDefault();
     setError('');
 
-    if (!form.barangayName.trim()) {
-      setError('Barangay name is required.');
+    if (!form.province || !form.city) {
+      setError('Select your province and city/municipality.');
       return;
     }
-    if (!form.city.trim() || !form.province.trim()) {
-      setError('City and province are required.');
+    if (!form.barangayId) {
+      setError('Select your barangay.');
       return;
     }
     if (!form.adminName.trim() || !form.email.trim()) {
@@ -83,9 +154,9 @@ export default function RegisterBarangay() {
     }
 
     const payload = {
-      barangayName: form.barangayName.trim(),
-      city: form.city.trim(),
-      province: form.province.trim(),
+      barangayId: form.barangayId,
+      city: form.city,
+      province: form.province,
       adminName: form.adminName.trim(),
       email: form.email.trim(),
       password: form.password,
@@ -122,11 +193,78 @@ export default function RegisterBarangay() {
 
           <fieldset className="space-y-4 rounded-xl border border-gray-200 p-4 sm:p-5">
             <legend className="px-1 text-sm font-bold text-black">Barangay information</legend>
-            <Field label="Barangay name" name="barangayName" value={form.barangayName} onChange={handleChange} disabled={submitting} placeholder="e.g., Washington" />
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="City" name="city" value={form.city} onChange={handleChange} disabled={submitting} />
-              <Field label="Province" name="province" value={form.province} onChange={handleChange} disabled={submitting} />
+              <label className="block text-sm font-medium text-gray-900" htmlFor="province">
+                Province
+                <select
+                  className="mt-2 block w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-base text-gray-950 outline-none transition focus:border-black focus:ring-2 focus:ring-black/15 disabled:bg-gray-100"
+                  id="province"
+                  name="province"
+                  value={form.province}
+                  onChange={handleProvinceChange}
+                  disabled={submitting}
+                  required
+                >
+                  {provinces.map((province) => (
+                    <option key={province} value={province}>{province}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-sm font-medium text-gray-900" htmlFor="city">
+                City / Municipality
+                <select
+                  className="mt-2 block w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-base text-gray-950 outline-none transition focus:border-black focus:ring-2 focus:ring-black/15 disabled:bg-gray-100"
+                  id="city"
+                  name="city"
+                  value={form.city}
+                  onChange={handleCityChange}
+                  disabled={submitting}
+                  required
+                >
+                  {cities.map((city) => (
+                    <option key={city} value={city}>{city}</option>
+                  ))}
+                </select>
+              </label>
             </div>
+            <label className="block text-sm font-medium text-gray-900" htmlFor="barangayId">
+              Barangay
+              <select
+                className="mt-2 block w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-base text-gray-950 outline-none transition focus:border-black focus:ring-2 focus:ring-black/15 disabled:bg-gray-100"
+                id="barangayId"
+                name="barangayId"
+                value={form.barangayId}
+                onChange={handleChange}
+                disabled={submitting || loadingBarangays}
+                required
+              >
+                {loadingBarangays ? (
+                  <option value="" disabled>Loading barangays...</option>
+                ) : (
+                  <>
+                    <option value="">Select your barangay</option>
+                    {filteredBarangays.map((barangay) => (
+                      <option key={barangay._id} value={barangay._id} disabled={barangay.hasAdmin}>
+                        {barangay.hasAdmin ? `${barangay.name} — Admin already registered` : barangay.name}
+                      </option>
+                    ))}
+                  </>
+                )}
+              </select>
+            </label>
+            {barangayLoadError && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2">
+                <p className="text-sm text-red-700" role="alert">{barangayLoadError}</p>
+                <button
+                  className="min-h-8 rounded-lg border border-red-300 px-2 text-xs font-bold text-red-700 disabled:opacity-60"
+                  type="button"
+                  onClick={loadBarangays}
+                  disabled={loadingBarangays}
+                >
+                  Retry
+                </button>
+              </div>
+            )}
           </fieldset>
 
           <fieldset className="space-y-4 rounded-xl border border-gray-200 p-4 sm:p-5">
@@ -201,7 +339,7 @@ export default function RegisterBarangay() {
             )}
           </fieldset>
 
-          <button className="w-full rounded-lg bg-black px-4 py-3 text-sm font-semibold text-white transition hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-gray-400" type="submit" disabled={submitting}>
+          <button className="w-full rounded-lg bg-black px-4 py-3 text-sm font-semibold text-white transition hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-gray-400" type="submit" disabled={submitting || loadingBarangays}>
             {submitting ? 'Creating barangay account…' : form.selectedPlan === 'standard' ? 'Pay ₱250 and create account' : 'Start 14-day free trial'}
           </button>
         </form>
@@ -210,7 +348,7 @@ export default function RegisterBarangay() {
           Already have an account? <Link className="font-semibold text-black underline underline-offset-4" to="/login">Sign in</Link>
         </p>
         <p className="mt-2 text-center text-sm text-gray-600">
-          Student or resident? <Link className="font-semibold text-black underline underline-offset-4" to="/register">Create a beneficiary account</Link>
+          Barangay resident? <Link className="font-semibold text-black underline underline-offset-4" to="/register">Create a resident account</Link>
         </p>
       </section>
     </main>

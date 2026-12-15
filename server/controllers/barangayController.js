@@ -12,13 +12,13 @@ const {
   generateInvoiceNumber,
   trialEndFrom,
 } = require('../utils/subscription');
-const { validateEmailDomain, validateEmailFormat } = require('../utils/validation');
+const { isValidObjectId, validateEmailDomain, validateEmailFormat } = require('../utils/validation');
 const { validatePassword } = require('./authController');
 const { SURIGAO_CITY_BARANGAYS, syncSurigaoBarangays } = require('../utils/syncBarangays');
 
 const ACTIVE_BARANGAY_TARGET = SURIGAO_CITY_BARANGAYS.length;
 const registrationFields = [
-  'barangayName', 'city', 'province',
+  'barangayId', 'barangayName', 'city', 'province',
   'adminName', 'email', 'password',
   'office', 'contactNo',
   'selectedPlan', 'paymentMethod', 'referenceNo',
@@ -26,6 +26,10 @@ const registrationFields = [
 const selectedPlans = ['trial', 'standard'];
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const normalizeBarangayName = (value) => String(value ?? '')
+  .trim()
+  .replace(/^(?:barangay|brgy\.?)\s+/i, '')
+  .trim();
 
 const toSafeUser = (user) => {
   if (typeof user.toObject === 'function') {
@@ -51,8 +55,15 @@ const validateRegisterPayload = (body) => {
     return `Unexpected field: ${unexpectedField}.`;
   }
 
-  if (typeof body.barangayName !== 'string' || !body.barangayName.trim()) {
-    return 'Barangay name is required.';
+  const barangayId = typeof body.barangayId === 'string' ? body.barangayId.trim() : '';
+  const barangayName = normalizeBarangayName(body.barangayName);
+
+  if (barangayId) {
+    if (!isValidObjectId(barangayId)) {
+      return 'Select a valid barangay.';
+    }
+  } else if (!barangayName) {
+    return 'Barangay is required.';
   }
 
   if (typeof body.adminName !== 'string' || !body.adminName.trim()) {
@@ -87,6 +98,17 @@ const validateRegisterPayload = (body) => {
   return null;
 };
 
+const adminBarangayIdsFor = async (barangayIds) => {
+  if (!barangayIds.length) return new Set();
+
+  const query = User.find({ role: 'admin', barangay: { $in: barangayIds } });
+  const adminIds = typeof query.distinct === 'function'
+    ? await query.distinct('barangay')
+    : (await query).map((user) => user.barangay?._id || user.barangay);
+
+  return new Set((adminIds || []).filter(Boolean).map((id) => String(id)));
+};
+
 // Public on purpose: the registration form needs the dropdown before an account exists.
 // A fresh deployment starts with an empty collection, so the first request seeds it.
 const listBarangays = asyncHandler(async (req, res) => {
@@ -99,7 +121,23 @@ const listBarangays = asyncHandler(async (req, res) => {
     .sort({ name: 1 })
     .select('name city province');
 
-  return res.status(200).json({ success: true, data: barangays });
+  const adminBarangayIds = await adminBarangayIdsFor(
+    barangays.map((barangay) => barangay._id ?? barangay.id),
+  );
+
+  const data = barangays.map((barangay) => {
+    const source = typeof barangay.toObject === 'function' ? barangay.toObject() : barangay;
+    const id = source._id ?? source.id;
+    return {
+      _id: id,
+      name: source.name,
+      city: source.city,
+      province: source.province,
+      hasAdmin: adminBarangayIds.has(String(id)),
+    };
+  });
+
+  return res.status(200).json({ success: true, data });
 });
 
 const registerBarangay = asyncHandler(async (req, res) => {
@@ -119,7 +157,8 @@ const registerBarangay = asyncHandler(async (req, res) => {
     return res.status(409).json({ success: false, message: 'An account with this email already exists.' });
   }
 
-  const barangayName = req.body.barangayName.trim();
+  const barangayId = typeof req.body.barangayId === 'string' ? req.body.barangayId.trim() : '';
+  const barangayName = normalizeBarangayName(req.body.barangayName);
   const city = typeof req.body.city === 'string' && req.body.city.trim() ? req.body.city.trim() : 'Surigao City';
   const province = typeof req.body.province === 'string' && req.body.province.trim() ? req.body.province.trim() : 'Surigao del Norte';
   const selectedPlan = req.body.selectedPlan || 'trial';
@@ -127,10 +166,20 @@ const registerBarangay = asyncHandler(async (req, res) => {
   const trialEndsAt = trialEndFrom(now);
   const periodEnd = billingPeriodEndFrom(now);
 
-  const existingBarangay = await Barangay.findOne({
-    name: new RegExp(`^${escapeRegex(barangayName)}$`, 'i'),
-    status: 'active',
-  });
+  let existingBarangay;
+  if (barangayId) {
+    existingBarangay = await Barangay.findOne({ _id: barangayId, status: 'active' });
+    if (!existingBarangay) {
+      return res.status(400).json({ success: false, message: 'Select a valid barangay.' });
+    }
+  } else {
+    existingBarangay = await Barangay.findOne({
+      name: new RegExp(`^${escapeRegex(barangayName)}$`, 'i'),
+      city: new RegExp(`^${escapeRegex(city)}$`, 'i'),
+      province: new RegExp(`^${escapeRegex(province)}$`, 'i'),
+      status: 'active',
+    });
+  }
 
   if (existingBarangay) {
     const existingAdmin = await User.findOne({ role: 'admin', barangay: existingBarangay._id });
