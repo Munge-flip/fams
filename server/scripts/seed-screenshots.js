@@ -457,10 +457,12 @@ const run = async () => {
 
   const programs = await AidProgram.create(programFields.map((program) => {
     const { adminEmail, ...fields } = program;
+    const barangay = barangays.get(program.barangay);
     return {
       ...fields,
       createdBy: adminEmail ? usersByEmail.get(adminEmail)._id : undefined,
-      barangay: barangays.get(program.barangay)._id,
+      barangay: barangay._id,
+      barangayName: barangay.name,
       status: 'active',
     };
   }));

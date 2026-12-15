@@ -13,10 +13,6 @@ const capabilities = [
     title: 'Barangay administration',
     description: 'Barangay administrators manage programs, review applications, verify residents, and generate reports from one dashboard.',
   },
-  {
-    title: 'Built for mobile',
-    description: 'Mobile-first layouts for residents on phones and full-featured desktop tools for barangay offices.',
-  },
 ];
 
 const plans = [
@@ -106,7 +102,7 @@ export default function Landing() {
             </ol>
             <div className="mt-6 rounded-xl border border-gray-200 bg-gray-50 p-4">
               <p className="text-sm font-semibold text-black">Designed for Surigao City barangays</p>
-              <p className="mt-1 text-xs leading-5 text-gray-600">Tenant-isolated barangay records, Philippine peso assistance amounts, and mobile-first beneficiary screens.</p>
+              <p className="mt-1 text-xs leading-5 text-gray-600">Tenant-isolated barangay records, Philippine peso assistance amounts, and cloud-based web access for barangay offices and residents.</p>
             </div>
           </aside>
         </div>
@@ -117,7 +113,7 @@ export default function Landing() {
           <p className="text-xs font-bold uppercase tracking-[0.22em] text-gray-500">Capabilities</p>
           <h2 className="mt-3 text-3xl font-bold tracking-tight text-black sm:text-4xl">Everything a barangay aid office needs.</h2>
         </div>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
           {capabilities.map((capability) => (
             <article className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm" key={capability.title}>
               <h3 className="text-base font-bold text-black">{capability.title}</h3>

@@ -478,6 +478,7 @@ export default function AdminPrograms() {
                 <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
                   <tr>
                     <th className="px-5 py-3 font-semibold sm:px-6" scope="col">Title</th>
+                    <th className="px-5 py-3 font-semibold" scope="col">Barangay</th>
                     <th className="px-5 py-3 font-semibold" scope="col">Category</th>
                     <th className="px-5 py-3 font-semibold" scope="col">Assistance</th>
                     <th className="px-5 py-3 font-semibold" scope="col">Deadline</th>
@@ -493,6 +494,7 @@ export default function AdminPrograms() {
                     return (
                       <tr key={program._id} className={isClosed ? 'bg-amber-50/50' : 'bg-white'}>
                         <td className="max-w-xs px-5 py-4 font-semibold text-black sm:px-6">{program.title}</td>
+                        <td className="whitespace-nowrap px-5 py-4 text-gray-700">{program.barangayName || program.barangay?.name || '—'}</td>
                         <td className="px-5 py-4 text-gray-700">{categoryLabels[program.category] || program.category}</td>
                         <td className="whitespace-nowrap px-5 py-4 text-gray-700">{formatAssistance(program)}</td>
                         <td className="whitespace-nowrap px-5 py-4 text-gray-700">{formatDate(program.deadline)}</td>

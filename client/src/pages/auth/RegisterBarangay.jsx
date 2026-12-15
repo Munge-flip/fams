@@ -184,7 +184,8 @@ export default function RegisterBarangay() {
   return (
     <main className="min-h-screen bg-gray-50 px-4 py-8 sm:px-6 lg:px-8">
       <section className="mx-auto w-full max-w-2xl rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
-        <Link className="text-sm font-semibold tracking-[0.2em] text-gray-600" to="/">FAMS</Link>
+        <Link className="inline-flex min-h-10 items-center text-sm font-semibold text-gray-700 hover:text-black" to="/">← Back to Home</Link>
+        <p className="mt-4 text-sm font-semibold tracking-[0.2em] text-gray-600">FAMS</p>
         <h1 className="mt-4 text-3xl font-bold tracking-tight text-black">Register your barangay</h1>
         <p className="mt-2 text-sm leading-6 text-gray-600">Create your barangay administrator account and choose a subscription plan. You will be signed in immediately after registration.</p>
 

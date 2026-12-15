@@ -86,6 +86,26 @@ const run = async () => {
   const usersAssigned = await assignMissingBarangays(User, washington._id);
   const programsAssigned = await assignMissingBarangays(AidProgram, washington._id);
 
+  const barangays = await Barangay.find({}).select('_id name').lean();
+  const barangayNamesById = new Map(barangays.map((barangay) => [String(barangay._id), barangay.name]));
+  const programs = await AidProgram.find({}).select('_id barangay barangayName').lean();
+  const programNameUpdates = programs
+    .map((program) => ({
+      program,
+      name: barangayNamesById.get(String(program.barangay)),
+    }))
+    .filter(({ program, name }) => name && program.barangayName !== name)
+    .map(({ program, name }) => ({
+      updateOne: {
+        filter: { _id: program._id },
+        update: { $set: { barangayName: name } },
+      },
+    }));
+
+  if (programNameUpdates.length > 0) {
+    await AidProgram.bulkWrite(programNameUpdates);
+  }
+
   console.log([
     `Barangays synced: ${syncedBarangays}`,
     `Barangays initialized with 14-day trial: ${barangaysWithTrial.modifiedCount}`,
@@ -93,6 +113,7 @@ const run = async () => {
     `Applications marked released: ${releasedApplications.modifiedCount}`,
     `Users assigned to ${DEFAULT_BARANGAY}: ${usersAssigned}`,
     `Programs assigned to ${DEFAULT_BARANGAY}: ${programsAssigned}`,
+    `Programs backfilled with barangayName: ${programNameUpdates.length}`,
   ].join('\n'));
 };
 

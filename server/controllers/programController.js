@@ -209,7 +209,11 @@ const approvedCountsFor = async (programIds) => {
 };
 
 const listPrograms = asyncHandler(async (req, res) => {
-  const programs = await AidProgram.find({ status: 'active', barangay: barangayIdOf(req.user) }).sort({ createdAt: -1 });
+  let query = AidProgram.find({ status: 'active', barangay: barangayIdOf(req.user) }).sort({ createdAt: -1 });
+  if (typeof query.populate === 'function') {
+    query = query.populate('barangay', 'name city province');
+  }
+  const programs = await query;
   const counts = programs.length ? await approvedCountsFor(programs.map((program) => program._id)) : new Map();
   const data = programs.map((program) => ({ ...program.toObject(), approvedCount: counts.get(String(program._id)) || 0 }));
   return res.status(200).json({ success: true, data });
@@ -220,7 +224,11 @@ const getProgram = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, message: 'Invalid program identifier.' });
   }
 
-  const program = await AidProgram.findOne({ _id: req.params.id, barangay: barangayIdOf(req.user) });
+  let query = AidProgram.findOne({ _id: req.params.id, barangay: barangayIdOf(req.user) });
+  if (typeof query.populate === 'function') {
+    query = query.populate('barangay', 'name city province');
+  }
+  const program = await query;
   if (!program) {
     return res.status(404).json({ success: false, message: 'Aid program not found.' });
   }
@@ -239,11 +247,15 @@ const createProgram = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, message: validationError });
   }
 
+  const tenantBarangay = req.user?.barangay;
+  const barangayName = tenantBarangay && typeof tenantBarangay === 'object' ? tenantBarangay.name : undefined;
+
   // New programs default to cash assistance when no type is supplied.
   const program = await AidProgram.create({
     ...normalizeProgramFields({ assistanceType: 'cash', ...req.body }),
     createdBy: req.user._id,
     barangay: barangayIdOf(req.user),
+    ...(barangayName ? { barangayName } : {}),
   });
 
   // A program that was just created cannot have applications yet.

@@ -101,7 +101,8 @@ export default function Register() {
   return (
     <main className="grid min-h-screen place-items-center bg-gray-50 px-4 py-8 sm:px-6 lg:px-8">
       <section className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
-        <p className="text-sm font-semibold tracking-[0.2em] text-gray-600">FAMS</p>
+        <Link className="inline-flex min-h-10 items-center text-sm font-semibold text-gray-700 hover:text-black" to="/">← Back to Home</Link>
+        <p className="mt-4 text-sm font-semibold tracking-[0.2em] text-gray-600">FAMS</p>
         <h1 className="mt-4 text-3xl font-bold tracking-tight text-black">Create your account</h1>
         <p className="mt-2 text-sm leading-6 text-gray-600">Register as a barangay resident.</p>
 

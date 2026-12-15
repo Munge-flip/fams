@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const Barangay = require('./Barangay');
 
 const aidProgramSchema = new mongoose.Schema({
   title: String,
@@ -12,6 +13,7 @@ const aidProgramSchema = new mongoose.Schema({
   assistanceValue: { type: mongoose.Schema.Types.Mixed },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   barangay: { type: mongoose.Schema.Types.ObjectId, ref: 'Barangay', required: true },
+  barangayName: { type: String, trim: true },
   createdAt: { type: Date, default: Date.now },
   releaseDetails: {
     date: Date,
@@ -20,6 +22,16 @@ const aidProgramSchema = new mongoose.Schema({
     location: String,
     instructions: String,
   },
+});
+
+aidProgramSchema.pre('validate', async function setBarangayName() {
+  if (!this.barangay) return;
+  if (!this.isNew && !this.isModified('barangay')) return;
+
+  const barangayDoc = await Barangay.findById(this.barangay);
+  if (barangayDoc) {
+    this.barangayName = barangayDoc.name;
+  }
 });
 
 module.exports = mongoose.model('AidProgram', aidProgramSchema);
