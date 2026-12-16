@@ -7,8 +7,12 @@ const asyncHandler = require('../utils/asyncHandler');
 const { createToken } = require('../utils/token');
 const {
   PAYMENT_METHODS,
-  SUBSCRIPTION_PRICE,
+  STANDARD_BASE_PROGRAMS,
+  STANDARD_BASE_RESIDENTS,
+  TRIAL_MAX_PROGRAMS,
+  TRIAL_MAX_RESIDENTS,
   billingPeriodEndFrom,
+  calculateStandardPrice,
   generateInvoiceNumber,
   trialEndFrom,
 } = require('../utils/subscription');
@@ -21,7 +25,7 @@ const registrationFields = [
   'barangayId', 'barangayName', 'city', 'province',
   'adminName', 'email', 'password',
   'office', 'contactNo',
-  'selectedPlan', 'paymentMethod', 'referenceNo',
+  'selectedPlan', 'paymentMethod', 'referenceNo', 'maxResidents', 'maxPrograms',
 ];
 const selectedPlans = ['trial', 'standard'];
 
@@ -92,6 +96,14 @@ const validateRegisterPayload = (body) => {
 
     if (typeof body.referenceNo !== 'string' || !body.referenceNo.trim()) {
       return 'Payment reference number is required.';
+    }
+
+    const maxResidents = body.maxResidents === undefined ? STANDARD_BASE_RESIDENTS : body.maxResidents;
+    const maxPrograms = body.maxPrograms === undefined ? STANDARD_BASE_PROGRAMS : body.maxPrograms;
+    try {
+      calculateStandardPrice({ maxResidents, maxPrograms });
+    } catch (error) {
+      return error.message;
     }
   }
 
@@ -191,6 +203,14 @@ const registerBarangay = asyncHandler(async (req, res) => {
     }
   }
 
+  const standardLimits = selectedPlan === 'standard'
+    ? {
+      maxResidents: req.body.maxResidents === undefined ? STANDARD_BASE_RESIDENTS : req.body.maxResidents,
+      maxPrograms: req.body.maxPrograms === undefined ? STANDARD_BASE_PROGRAMS : req.body.maxPrograms,
+    }
+    : null;
+  const monthlyPrice = standardLimits ? calculateStandardPrice(standardLimits) : 0;
+
   let barangay = existingBarangay;
   const subscriptionFields = selectedPlan === 'standard'
     ? {
@@ -198,12 +218,18 @@ const registerBarangay = asyncHandler(async (req, res) => {
       subscriptionStatus: 'active',
       trialEndsAt: barangay?.trialEndsAt || trialEndsAt,
       currentPeriodEnd: periodEnd,
+      maxResidents: standardLimits.maxResidents,
+      maxPrograms: standardLimits.maxPrograms,
+      monthlyPrice,
     }
     : {
       plan: 'trial',
       subscriptionStatus: 'trialing',
       trialEndsAt,
       currentPeriodEnd: null,
+      maxResidents: TRIAL_MAX_RESIDENTS,
+      maxPrograms: TRIAL_MAX_PROGRAMS,
+      monthlyPrice: 0,
     };
 
   if (barangay) {
@@ -241,7 +267,9 @@ const registerBarangay = asyncHandler(async (req, res) => {
       invoiceNumber: generateInvoiceNumber(now),
       barangay: barangay._id,
       plan: 'standard',
-      amount: SUBSCRIPTION_PRICE,
+      amount: monthlyPrice,
+      maxResidents: standardLimits.maxResidents,
+      maxPrograms: standardLimits.maxPrograms,
       paymentMethod: req.body.paymentMethod,
       referenceNo: req.body.referenceNo.trim(),
       status: 'paid',
@@ -252,7 +280,7 @@ const registerBarangay = asyncHandler(async (req, res) => {
   }
 
   if (typeof user.populate === 'function') {
-    await user.populate('barangay', 'name city province plan subscriptionStatus trialEndsAt currentPeriodEnd');
+    await user.populate('barangay', 'name city province plan subscriptionStatus trialEndsAt currentPeriodEnd maxResidents maxPrograms monthlyPrice');
   }
 
   const token = createToken(user);

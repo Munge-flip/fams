@@ -102,7 +102,7 @@ export default function AdminLayout() {
         <main className="mx-auto w-full max-w-7xl px-5 py-7 sm:px-8 lg:px-10 lg:py-10">
           {subscription && !subscription.isActive && (
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
-              <p className="font-medium">Your 14-day free trial has expired. Subscribe to Barangay Standard (₱250/month) to continue creating programs and updating applications.</p>
+              <p className="font-medium">Your 7-day free trial has expired. Subscribe to Barangay Standard (₱299/month) to continue creating programs and updating applications.</p>
               <Link className="inline-flex min-h-10 items-center rounded-lg bg-black px-4 text-sm font-semibold text-white hover:bg-gray-800" to="/admin/subscription">
                 Subscribe now
               </Link>

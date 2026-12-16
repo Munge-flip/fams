@@ -1,11 +1,26 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import PasswordField from '../../components/PasswordField';
 import { useAuth } from '../../context/AuthContext';
 import { getBarangays } from '../../services/barangayService';
 import { meetsPasswordRequirements } from '../../utils/password';
+import {
+  PAYMENT_METHODS,
+  PROGRAM_STEP,
+  PROGRAM_STEP_PRICE,
+  RESIDENT_STEP,
+  RESIDENT_STEP_PRICE,
+  STANDARD_BASE_PROGRAMS,
+  STANDARD_BASE_RESIDENTS,
+  TRIAL_MAX_PROGRAMS,
+  TRIAL_MAX_RESIDENTS,
+  calculateStandardPrice,
+  formatPeso,
+  normalizeMaxPrograms,
+  normalizeMaxResidents,
+} from '../../utils/subscription';
 
-const initialForm = {
+const baseForm = {
   province: 'Surigao del Norte',
   city: 'Surigao City',
   barangayId: '',
@@ -20,7 +35,14 @@ const initialForm = {
   referenceNo: '',
 };
 
-const paymentMethods = ['GCash', 'Maya', 'Bank Transfer'];
+const buildInitialForm = (searchParams) => ({
+  ...baseForm,
+  selectedPlan: searchParams.get('plan') === 'standard' ? 'standard' : 'trial',
+  maxResidents: normalizeMaxResidents(searchParams.get('residents')),
+  maxPrograms: normalizeMaxPrograms(searchParams.get('programs')),
+});
+
+const paymentMethods = PAYMENT_METHODS;
 
 function Field({ label, name, type = 'text', ...inputProps }) {
   return (
@@ -53,7 +75,8 @@ const citiesForProvince = (barangays, province) => {
 };
 
 export default function RegisterBarangay() {
-  const [form, setForm] = useState(initialForm);
+  const [searchParams] = useSearchParams();
+  const [form, setForm] = useState(() => buildInitialForm(searchParams));
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [barangays, setBarangays] = useState([]);
@@ -119,6 +142,28 @@ export default function RegisterBarangay() {
     setForm((current) => ({ ...current, city, barangayId: '' }));
   };
 
+  const standardPrice = useMemo(
+    () => calculateStandardPrice({
+      maxResidents: form.maxResidents,
+      maxPrograms: form.maxPrograms,
+    }),
+    [form.maxResidents, form.maxPrograms],
+  );
+
+  const adjustResidents = (delta) => {
+    setForm((current) => ({
+      ...current,
+      maxResidents: Math.max(STANDARD_BASE_RESIDENTS, current.maxResidents + delta * RESIDENT_STEP),
+    }));
+  };
+
+  const adjustPrograms = (delta) => {
+    setForm((current) => ({
+      ...current,
+      maxPrograms: Math.max(STANDARD_BASE_PROGRAMS, current.maxPrograms + delta * PROGRAM_STEP),
+    }));
+  };
+
   const selectPlan = (plan) => {
     setForm((current) => ({ ...current, selectedPlan: plan }));
     setError('');
@@ -168,6 +213,8 @@ export default function RegisterBarangay() {
     if (form.selectedPlan === 'standard') {
       payload.paymentMethod = form.paymentMethod;
       payload.referenceNo = form.referenceNo.trim();
+      payload.maxResidents = form.maxResidents;
+      payload.maxPrograms = form.maxPrograms;
     }
 
     setSubmitting(true);
@@ -290,9 +337,9 @@ export default function RegisterBarangay() {
                 disabled={submitting}
                 aria-pressed={form.selectedPlan === 'trial'}
               >
-                <p className="text-sm font-bold">14-Day Free Trial</p>
-                <p className="mt-1 text-2xl font-bold">₱0</p>
-                <p className={`mt-1 text-xs leading-5 ${form.selectedPlan === 'trial' ? 'text-gray-300' : 'text-gray-600'}`}>Full access for 14 days. No payment details needed.</p>
+                <p className="text-sm font-bold">7-Day Free Trial</p>
+                <p className="mt-1 text-2xl font-bold">₱0<span className="text-sm font-medium"> / 7 days</span></p>
+                <p className={`mt-1 text-xs leading-5 ${form.selectedPlan === 'trial' ? 'text-gray-300' : 'text-gray-600'}`}>Up to {TRIAL_MAX_RESIDENTS} resident users and {TRIAL_MAX_PROGRAMS} active aid programs. No payment details needed.</p>
               </button>
               <button
                 className={`rounded-xl border p-4 text-left transition ${form.selectedPlan === 'standard' ? 'border-black bg-black text-white' : 'border-gray-300 bg-white text-black hover:border-gray-500'}`}
@@ -302,12 +349,76 @@ export default function RegisterBarangay() {
                 aria-pressed={form.selectedPlan === 'standard'}
               >
                 <p className="text-sm font-bold">Barangay Standard</p>
-                <p className="mt-1 text-2xl font-bold">₱250<span className="text-sm font-medium"> / month</span></p>
-                <p className={`mt-1 text-xs leading-5 ${form.selectedPlan === 'standard' ? 'text-gray-300' : 'text-gray-600'}`}>Active for 30 days immediately after checkout.</p>
+                <p className="mt-1 text-2xl font-bold">{formatPeso(standardPrice)}<span className="text-sm font-medium"> / month</span></p>
+                <p className={`mt-1 text-xs leading-5 ${form.selectedPlan === 'standard' ? 'text-gray-300' : 'text-gray-600'}`}>Starts at ₱299/month with 50 resident users and 3 active aid programs. Active for 30 days immediately after checkout.</p>
               </button>
             </div>
 
             {form.selectedPlan === 'standard' && (
+              <>
+              <div className="space-y-3 rounded-xl border border-gray-200 bg-white p-4">
+                <div>
+                  <h2 className="text-sm font-bold text-black">Plan limits</h2>
+                  <p className="mt-1 text-xs text-gray-600">Adjust capacity before checkout.</p>
+                </div>
+                <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-black">Resident User Limit</p>
+                    <p className="text-sm font-bold text-black">{form.maxResidents} resident users</p>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-3">
+                    <button
+                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-gray-300 bg-white text-lg font-bold text-black disabled:cursor-not-allowed disabled:opacity-40"
+                      type="button"
+                      aria-label="Decrease Resident User Limit"
+                      onClick={() => adjustResidents(-1)}
+                      disabled={submitting || form.maxResidents <= STANDARD_BASE_RESIDENTS}
+                    >
+                      −
+                    </button>
+                    <span className="text-xs text-gray-600">+₱{RESIDENT_STEP_PRICE}/mo per +{RESIDENT_STEP} users</span>
+                    <button
+                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-gray-300 bg-white text-lg font-bold text-black"
+                      type="button"
+                      aria-label="Increase Resident User Limit"
+                      onClick={() => adjustResidents(1)}
+                      disabled={submitting}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+                <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-black">Active Aid Programs</p>
+                    <p className="text-sm font-bold text-black">{form.maxPrograms} active aid programs</p>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-3">
+                    <button
+                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-gray-300 bg-white text-lg font-bold text-black disabled:cursor-not-allowed disabled:opacity-40"
+                      type="button"
+                      aria-label="Decrease Active Aid Programs"
+                      onClick={() => adjustPrograms(-1)}
+                      disabled={submitting || form.maxPrograms <= STANDARD_BASE_PROGRAMS}
+                    >
+                      −
+                    </button>
+                    <span className="text-xs text-gray-600">+₱{PROGRAM_STEP_PRICE}/mo per +{PROGRAM_STEP} program</span>
+                    <button
+                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-gray-300 bg-white text-lg font-bold text-black"
+                      type="button"
+                      aria-label="Increase Active Aid Programs"
+                      onClick={() => adjustPrograms(1)}
+                      disabled={submitting}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+                <p className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm font-bold text-black" aria-live="polite">
+                  Monthly total: {formatPeso(standardPrice)}
+                </p>
+              </div>
               <div className="space-y-4 rounded-xl border border-gray-200 bg-gray-50 p-4">
                 <div>
                   <h2 className="text-sm font-bold text-black">Payment method</h2>
@@ -335,13 +446,14 @@ export default function RegisterBarangay() {
                   disabled={submitting}
                   placeholder={form.paymentMethod === 'Bank Transfer' ? 'e.g., BDO-2026-000123' : 'e.g., GCASH-2026-000123'}
                 />
-                <p className="text-xs text-gray-500">Amount due today: ₱250.00 for 30 days of Barangay Standard.</p>
+                <p className="text-xs text-gray-500">Amount due today: {formatPeso(standardPrice)} for 30 days of Barangay Standard.</p>
               </div>
+              </>
             )}
           </fieldset>
 
           <button className="w-full rounded-lg bg-black px-4 py-3 text-sm font-semibold text-white transition hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-gray-400" type="submit" disabled={submitting || loadingBarangays}>
-            {submitting ? 'Creating barangay account…' : form.selectedPlan === 'standard' ? 'Pay ₱250 and create account' : 'Start 14-day free trial'}
+            {submitting ? 'Creating barangay account…' : form.selectedPlan === 'standard' ? `Pay ${formatPeso(standardPrice)} and create account` : 'Start 7-day free trial'}
           </button>
         </form>
 

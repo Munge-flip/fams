@@ -6,6 +6,7 @@ import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
 import RegisterBarangay from './pages/auth/RegisterBarangay';
 import Landing from './pages/Landing';
+import Pricing from './pages/Pricing';
 import Dashboard from './pages/dashboard/Dashboard';
 import Programs from './pages/programs/Programs';
 import Apply from './pages/apply/Apply';
@@ -28,6 +29,7 @@ export default function App() {
       <Routes>
       <Route element={<PublicOnlyRoute />}>
         <Route path="/" element={<Landing />} />
+        <Route path="/pricing" element={<Pricing />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/register-barangay" element={<RegisterBarangay />} />

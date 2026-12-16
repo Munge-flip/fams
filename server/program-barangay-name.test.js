@@ -56,6 +56,7 @@ const programBody = {
 
 test('creating an aid program stores both barangay ObjectId and readable barangayName', async () => {
   let captured = null;
+  AidProgram.countDocuments = async () => 0;
   AidProgram.create = async (data) => {
     captured = data;
     return {

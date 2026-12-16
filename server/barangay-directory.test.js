@@ -149,7 +149,7 @@ test('GET /api/barangays returns all 54 barangays with hasAdmin flags', async ()
   );
 });
 
-test('registering Barangay Luna on the 14-day trial attaches to the selected barangay', async () => {
+test('registering Barangay Luna on the 7-day trial attaches to the selected barangay', async () => {
   const luna = makeBarangay('Luna');
   Barangay.findOne = async (query) => (String(query._id) === String(luna._id) ? luna : null);
   User.findOne = () => chainable(null);
@@ -175,7 +175,10 @@ test('registering Barangay Luna on the 14-day trial attaches to the selected bar
   assert.equal(luna.plan, 'trial');
   assert.equal(luna.subscriptionStatus, 'trialing');
   assert.equal(luna.currentPeriodEnd, null);
-  assert.ok(luna.trialEndsAt.getTime() > daysFromNow(13) && luna.trialEndsAt.getTime() < daysFromNow(15));
+  assert.equal(luna.maxResidents, 15);
+  assert.equal(luna.maxPrograms, 2);
+  assert.equal(luna.monthlyPrice, 0);
+  assert.ok(luna.trialEndsAt.getTime() > daysFromNow(6) && luna.trialEndsAt.getTime() < daysFromNow(8));
   assert.equal(getCreatedUser().role, 'admin');
   assert.equal(String(getCreatedUser().barangay), String(luna._id));
   assert.equal(getCreatedUser().verificationStatus, 'verified');
@@ -183,7 +186,7 @@ test('registering Barangay Luna on the 14-day trial attaches to the selected bar
   assert.equal(res.cookies[0].name, 'fams_token');
 });
 
-test('registering Barangay Taft on Barangay Standard records a ₱250 invoice', async () => {
+test('registering Barangay Taft on Barangay Standard records a ₱299 invoice', async () => {
   const taft = makeBarangay('Taft');
   Barangay.findOne = async (query) => (String(query._id) === String(taft._id) ? taft : null);
   User.findOne = () => chainable(null);
@@ -209,11 +212,16 @@ test('registering Barangay Taft on Barangay Standard records a ₱250 invoice', 
   assert.equal(res.body.success, true);
   assert.equal(taft.plan, 'standard');
   assert.equal(taft.subscriptionStatus, 'active');
+  assert.equal(taft.maxResidents, 50);
+  assert.equal(taft.maxPrograms, 3);
+  assert.equal(taft.monthlyPrice, 299);
   assert.ok(taft.currentPeriodEnd.getTime() > daysFromNow(29) && taft.currentPeriodEnd.getTime() < daysFromNow(31));
   assert.equal(getCreatedUser().role, 'admin');
   assert.equal(String(getCreatedUser().barangay), String(taft._id));
   assert.ok(createdInvoice);
-  assert.equal(createdInvoice.amount, 250);
+  assert.equal(createdInvoice.amount, 299);
+  assert.equal(createdInvoice.maxResidents, 50);
+  assert.equal(createdInvoice.maxPrograms, 3);
   assert.equal(createdInvoice.plan, 'standard');
   assert.equal(createdInvoice.paymentMethod, 'Maya');
   assert.equal(createdInvoice.referenceNo, 'MAYA-TAFT-0001');

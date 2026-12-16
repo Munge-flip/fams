@@ -7,9 +7,12 @@ const asyncHandler = require('../utils/asyncHandler');
 const { slotOccupyingStatuses } = require('../utils/applicationStatus');
 const {
   PAYMENT_METHODS,
-  SUBSCRIPTION_PRICE,
+  STANDARD_BASE_PROGRAMS,
+  STANDARD_BASE_RESIDENTS,
   billingPeriodEndFrom,
+  calculateStandardPrice,
   generateInvoiceNumber,
+  getEffectiveLimits,
   hasActiveSubscription,
 } = require('../utils/subscription');
 const { barangayIdOf } = require('../utils/tenant');
@@ -124,8 +127,17 @@ const getSubscription = asyncHandler(async (req, res) => {
   }
 
   const invoices = await SubscriptionInvoice.find({ barangay: barangay._id }).sort({ paidAt: -1, createdAt: -1 });
+  const limits = getEffectiveLimits(barangay);
+  const residentCount = await User.countDocuments({ role: 'resident', barangay: barangay._id });
+  const activeProgramCount = await AidProgram.countDocuments({ barangay: barangay._id, status: 'active' });
   const isActive = hasActiveSubscription(barangay);
-  const subscription = { ...toBarangayObject(barangay), isActive };
+  const subscription = {
+    ...toBarangayObject(barangay),
+    ...limits,
+    isActive,
+    residentCount,
+    activeProgramCount,
+  };
 
   return res.status(200).json({
     success: true,
@@ -134,6 +146,8 @@ const getSubscription = asyncHandler(async (req, res) => {
       subscription,
       barangay: toBarangayObject(barangay),
       isActive,
+      residentCount,
+      activeProgramCount,
       invoices,
     },
   });
@@ -148,6 +162,15 @@ const checkoutSubscription = asyncHandler(async (req, res) => {
 
   if (typeof body.referenceNo !== 'string' || !body.referenceNo.trim()) {
     return res.status(400).json({ success: false, message: 'Payment reference number is required.' });
+  }
+
+  const maxResidents = body.maxResidents === undefined ? STANDARD_BASE_RESIDENTS : body.maxResidents;
+  const maxPrograms = body.maxPrograms === undefined ? STANDARD_BASE_PROGRAMS : body.maxPrograms;
+  let amount;
+  try {
+    amount = calculateStandardPrice({ maxResidents, maxPrograms });
+  } catch (error) {
+    return res.status(400).json({ success: false, message: error.message });
   }
 
   const barangayId = barangayIdOf(req.user);
@@ -171,6 +194,9 @@ const checkoutSubscription = asyncHandler(async (req, res) => {
   barangay.plan = 'standard';
   barangay.subscriptionStatus = 'active';
   barangay.currentPeriodEnd = periodEnd;
+  barangay.maxResidents = maxResidents;
+  barangay.maxPrograms = maxPrograms;
+  barangay.monthlyPrice = amount;
   if (typeof barangay.save === 'function') {
     await barangay.save();
   }
@@ -179,7 +205,9 @@ const checkoutSubscription = asyncHandler(async (req, res) => {
     invoiceNumber: generateInvoiceNumber(now),
     barangay: barangay._id,
     plan: 'standard',
-    amount: SUBSCRIPTION_PRICE,
+    amount,
+    maxResidents,
+    maxPrograms,
     paymentMethod: body.paymentMethod,
     referenceNo: body.referenceNo.trim(),
     status: 'paid',
@@ -189,7 +217,8 @@ const checkoutSubscription = asyncHandler(async (req, res) => {
   });
 
   const isActive = hasActiveSubscription(barangay);
-  const subscription = { ...toBarangayObject(barangay), isActive };
+  const limits = getEffectiveLimits(barangay);
+  const subscription = { ...toBarangayObject(barangay), ...limits, isActive };
 
   return res.status(200).json({
     success: true,

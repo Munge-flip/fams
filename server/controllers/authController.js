@@ -4,6 +4,7 @@ const Barangay = require('../models/Barangay');
 const { clearedCookieOptions, cookieOptions } = require('../config/cookie');
 const asyncHandler = require('../utils/asyncHandler');
 const { createToken } = require('../utils/token');
+const { getEffectiveLimits } = require('../utils/subscription');
 const { isValidObjectId, validateEmailDomain, validateEmailFormat } = require('../utils/validation');
 
 const allowedFields = [
@@ -96,6 +97,15 @@ const register = asyncHandler(async (req, res) => {
   const barangay = await Barangay.findOne({ _id: req.body.barangay, status: 'active' });
   if (!barangay) {
     return res.status(400).json({ success: false, message: 'Select an active barangay.' });
+  }
+
+  const limits = getEffectiveLimits(barangay);
+  const residentCount = await User.countDocuments({ role: 'resident', barangay: barangay._id });
+  if (residentCount >= limits.maxResidents) {
+    return res.status(403).json({
+      success: false,
+      message: 'This barangay has reached its resident user limit. Please contact your barangay administrator.',
+    });
   }
 
   const email = req.body.email.trim().toLowerCase();

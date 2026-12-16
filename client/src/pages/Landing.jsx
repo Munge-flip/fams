@@ -17,33 +17,35 @@ const capabilities = [
 
 const plans = [
   {
-    name: '14-Day Free Trial',
+    name: '7-Day Free Trial',
     price: '₱0',
-    cadence: '/ 14 days',
+    cadence: '/ 7 days',
     description: 'Try the full barangay portal with every core feature enabled.',
     features: [
+      'Up to 15 resident users',
+      'Up to 2 active aid programs',
       'Full admin dashboard access',
-      'Unlimited barangay aid programs',
       'Application review and tracking',
-      'Verified resident onboarding',
       'No card required',
     ],
     cta: 'Start free trial',
+    to: '/register-barangay?plan=trial',
     emphasis: false,
   },
   {
     name: 'Barangay Standard',
-    price: '₱250',
+    price: '₱299',
     cadence: '/ month',
     description: 'Keep your barangay portal running after the trial ends.',
     features: [
-      'Everything in the free trial',
-      'Cash and food assistance programs',
-      'Certificate of Indigency and valid ID verification',
+      'Up to 50 resident users',
+      'Up to 3 active aid programs',
+      'Additional capacity at ₱50 per step',
       'GCash, Maya, or Bank Transfer billing',
       'Monthly renewal, cancel anytime',
     ],
     cta: 'Choose Barangay Standard',
+    to: '/pricing',
     emphasis: true,
   },
 ];
@@ -55,6 +57,7 @@ export default function Landing() {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
           <Link className="text-sm font-bold tracking-[0.2em] text-black" to="/">FAMS</Link>
           <nav className="flex items-center gap-2 sm:gap-3" aria-label="Public navigation">
+            <Link className="hidden min-h-10 items-center rounded-lg px-3 text-sm font-semibold text-gray-700 hover:text-black sm:inline-flex" to="/pricing">Pricing</Link>
             <Link className="hidden min-h-10 items-center rounded-lg px-3 text-sm font-semibold text-gray-700 hover:text-black sm:inline-flex" to="/login">Sign in</Link>
             <Link className="inline-flex min-h-10 items-center rounded-lg border border-black px-3 text-sm font-semibold text-black" to="/register">Resident sign-up</Link>
             <Link className="hidden min-h-10 items-center rounded-lg bg-black px-3 text-sm font-semibold text-white sm:inline-flex" to="/register-barangay">Register barangay</Link>
@@ -83,7 +86,7 @@ export default function Landing() {
                 Resident sign-up
               </Link>
             </div>
-            <p className="mt-4 text-sm text-gray-500">Start with a 14-day free trial. Barangay Standard is ₱250 per month.</p>
+            <p className="mt-4 text-sm text-gray-500">Start with a 7-day free trial. Barangay Standard starts at ₱299 per month.</p>
           </div>
 
           <aside className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm" aria-label="FAMS workflow summary">
@@ -128,7 +131,7 @@ export default function Landing() {
           <div className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.22em] text-gray-500">Pricing</p>
             <h2 className="mt-3 text-3xl font-bold tracking-tight text-black sm:text-4xl">Simple pricing for barangay portals.</h2>
-            <p className="mt-3 text-sm leading-6 text-gray-600">Start free for 14 days, then continue with Barangay Standard at ₱250 per month.</p>
+            <p className="mt-3 text-sm leading-6 text-gray-600">Start free for 7 days, then continue with Barangay Standard from ₱299 per month.</p>
           </div>
 
           <div className="mt-8 grid gap-5 lg:grid-cols-2">
@@ -156,7 +159,7 @@ export default function Landing() {
                 </ul>
                 <Link
                   className={`mt-8 inline-flex min-h-12 items-center justify-center rounded-lg px-5 text-sm font-semibold transition ${plan.emphasis ? 'bg-white text-black hover:bg-gray-200' : 'bg-black text-white hover:bg-gray-800'}`}
-                  to="/register-barangay"
+                  to={plan.to}
                 >
                   {plan.cta}
                 </Link>
@@ -164,7 +167,13 @@ export default function Landing() {
             ))}
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center gap-4 rounded-xl border border-gray-200 bg-white p-5 text-sm text-gray-600">
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Link className="inline-flex min-h-11 items-center justify-center rounded-lg border border-black px-4 text-sm font-semibold text-black transition hover:bg-white" to="/pricing">
+              Compare plans and adjust limits
+            </Link>
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center gap-4 rounded-xl border border-gray-200 bg-white p-5 text-sm text-gray-600">
             <span>Resident looking for assistance?</span>
             <Link className="font-semibold text-black underline underline-offset-4" to="/register">Create a resident account</Link>
             <span className="hidden text-gray-300 sm:inline">|</span>

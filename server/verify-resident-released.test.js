@@ -104,6 +104,7 @@ const loginUser = {
 test('registration creates a resident account and rejects student fields', async () => {
   let created = null;
   Barangay.findOne = async () => ({ _id: washingtonId, name: 'Washington', status: 'active' });
+  User.countDocuments = async () => 0;
   User.findOne = (query) => chainable(query.email === loginUser.email ? loginUser : null);
   User.create = async (data) => {
     created = data;

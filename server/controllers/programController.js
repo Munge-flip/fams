@@ -2,7 +2,7 @@ const AidProgram = require('../models/AidProgram');
 const Application = require('../models/Application');
 const asyncHandler = require('../utils/asyncHandler');
 const { slotOccupyingStatuses } = require('../utils/applicationStatus');
-const { TRIAL_EXPIRED_MESSAGE, hasActiveSubscription } = require('../utils/subscription');
+const { TRIAL_EXPIRED_MESSAGE, getEffectiveLimits, hasActiveSubscription } = require('../utils/subscription');
 const { barangayIdOf } = require('../utils/tenant');
 const { isValidDate, isValidObjectId } = require('../utils/validation');
 
@@ -240,6 +240,18 @@ const createProgram = asyncHandler(async (req, res) => {
   const barangay = req.user?.barangay;
   if (barangay && typeof barangay === 'object' && barangay.subscriptionStatus !== undefined && !hasActiveSubscription(barangay)) {
     return res.status(403).json({ success: false, message: TRIAL_EXPIRED_MESSAGE });
+  }
+
+  const limits = getEffectiveLimits(barangay);
+  const activeProgramCount = await AidProgram.countDocuments({
+    barangay: barangayIdOf(req.user),
+    status: 'active',
+  });
+  if (activeProgramCount >= limits.maxPrograms) {
+    return res.status(403).json({
+      success: false,
+      message: 'You have reached your active aid program limit. Increase your program limit in Subscription & Billing.',
+    });
   }
 
   const validationError = validateProgram(req.body);
